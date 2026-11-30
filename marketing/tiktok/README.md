@@ -57,6 +57,16 @@ voice clips at those starts.
 The voice is Kokoro (Apache-2.0 model, MIT `kokoro-onnx`), which allows commercial use. Default voice
 `am_michael`; pass another as the third argument to `make.sh`.
 
+## Short clips
+Cut a 10 to 16 second clip from a finished video, with its own voice and caption, plus a 2-second RMR end card:
+
+```
+tools/clip.sh videos/<name>/build/<video>.mp4 <start> <end> <end-card-time> out.mp4
+```
+
+The segment start times are printed when a video is built (`make.sh`). Short clips get watched to the end more often, so post
+them between the full videos.
+
 ## Video plan
 - ✅ Café / coffee shop, full version (`videos/08-cafe-full`): about 2¼ minutes, polished style; order ahead, milk and extras, bar screen, busy mode, digital stamp card
 - ✅ Barber / salon, full version (`videos/07-barber-full`): about 2 minutes, polished style; booking page, slots, reminders, no-shows
