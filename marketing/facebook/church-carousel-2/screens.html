@@ -1,0 +1,304 @@
+<!doctype html><html><head><meta charset='utf-8'><style>
+
+
+
+  :root {
+    --ink: #0f172a; --muted: #64748b; --line: #e2e8f0; --bg: #f8fafc;
+    --brand: #0e7490; --brand-2: #155e75; --ok: #16a34a; --warn: #d97706; --bad: #dc2626;
+    --wa: #334155; --wa-bg: #eef2f7;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 1080px; height: 1920px; overflow: hidden; }
+  #root { position: relative; width: 540px; height: 960px; overflow: hidden; transform: scale(2); transform-origin: 0 0; background: #0b1220; font-family: Inter, system-ui, sans-serif; color: var(--ink); }
+  .scene { position: absolute; inset: 0; opacity: 0; transition: opacity .35s ease; pointer-events: none; }
+  .scene.on { opacity: 1; }
+
+  /* Captions: kept in the upper-middle, clear of TikTok's buttons on the right and text at the bottom */
+  #cap { position: absolute; left: 28px; right: 72px; top: 76px; z-index: 50; text-align: center;
+    font: 800 25px/1.25 Inter, sans-serif; color: #fff; text-shadow: 0 2px 8px rgba(0,0,0,.6); min-height: 64px; }
+  #cap span { background: rgba(15,23,42,.78); padding: 6px 12px; border-radius: 10px; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+  #cap mark { background: none; color: #fde047; }
+
+  /* 1. Hook */
+  #hook { background: linear-gradient(160deg, #2b6ce0 0%, #1e2a44 80%); display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 22px; padding: 40px; }
+  #hook .big { font: 900 54px/1.05 Inter, sans-serif; color: #fff; text-align: center; letter-spacing: -1px; }
+  #hook .big em { font-style: normal; color: #fde047; }
+  #hook .emoji { font-size: 88px; animation: bob 1.2s ease-in-out infinite; }
+  @keyframes bob { 50% { transform: translateY(-10px) rotate(-6deg); } }
+
+  /* 2. Pain: status posts and the same questions */
+  #pain { background: var(--wa-bg); }
+  .wa-top { background: var(--wa); color: #fff; padding: 52px 20px 14px; font-weight: 700; font-size: 19px; display: flex; gap: 12px; align-items: center; }
+  .wa-top .av { width: 38px; height: 38px; border-radius: 50%; background: #64748b; display: grid; place-items: center; font-size: 18px; }
+  .wa-top small { display: block; font-weight: 400; font-size: 13px; opacity: .85; }
+  .badge-count { position: absolute; top: 58px; right: 26px; background: #ef4444; color: #fff; font-weight: 800; border-radius: 99px; padding: 4px 12px; font-size: 18px; }
+  .status { position: absolute; top: 172px; left: 22px; right: 22px; display: flex; gap: 8px; }
+  .status div { flex: 1; aspect-ratio: 3/4; border-radius: 10px; display: grid; place-items: center; font-size: 30px; border: 3px solid #22c55e; }
+  .status-l { position: absolute; top: 152px; left: 22px; font-size: 12px; font-weight: 700; color: #475569; }
+  .chat { padding: 300px 22px 0; display: flex; flex-direction: column; gap: 10px; }
+  .msg { max-width: 82%; background: #fff; border-radius: 12px; padding: 9px 14px; font-size: 18px; box-shadow: 0 1px 1px rgba(0,0,0,.15);
+    transform: scale(.6); opacity: 0; transition: all .25s cubic-bezier(.3,1.6,.6,1); }
+  .msg.show { transform: scale(1); opacity: 1; }
+  .msg b { display: block; font-size: 13px; color: #c2410c; }
+  .msg .t { font-size: 11px; color: var(--muted); text-align: right; }
+  .note { position: absolute; right: 22px; bottom: 70px; width: 220px; border-radius: 6px; padding: 12px 14px; transform: rotate(4deg) scale(.6);
+    box-shadow: 0 10px 25px rgba(0,0,0,.25); font: 19px/1.5 "Comic Sans MS", cursive; color: #1e3a8a; opacity: 0; transition: all .35s;
+    background: #fffbeb repeating-linear-gradient(#fffbeb 0 27px, #bfdbfe 27px 28px); }
+  .note.show { opacity: 1; transform: rotate(4deg) scale(1); }
+  .note s { color: #b91c1c; }
+
+  /* 3. The app, in a phone */
+  #app { background: linear-gradient(160deg, #2b6ce0 0%, #1e2a44 80%); }
+  .phone { position: absolute; left: 50%; top: 168px; width: 380px; height: 640px; margin-left: -190px; transform: scale(1.24); transform-origin: top center; background: #111; border-radius: 44px; padding: 12px;
+    box-shadow: 0 30px 60px rgba(0,0,0,.5); }
+  .screen { position: relative; width: 100%; height: 100%; border-radius: 34px; overflow: hidden; background: var(--bg); }
+  .view { position: absolute; inset: 0; transition: transform .35s ease, opacity .35s; background: var(--bg); overflow: hidden; }
+  .view.off { transform: translateX(100%); opacity: 0; }
+  .bar { background: var(--brand); color: #fff; padding: 34px 16px 12px; }
+  .bar h1 { font-size: 19px; display: flex; align-items: center; gap: 8px; }
+  .bar p { font-size: 12px; opacity: .85; }
+  .demo { background: #fde047; color: #713f12; font: 800 10px/1 Inter; padding: 4px 6px; border-radius: 4px; letter-spacing: .5px; }
+  .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 12px; }
+  .stat { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; }
+  .stat small { color: var(--muted); font-size: 11px; }
+  .stat div { font-size: 20px; font-weight: 800; }
+  .stat.bad div { color: var(--bad); }
+  .tabs { display: flex; gap: 6px; padding: 0 12px 8px; }
+  .tab { font-size: 12px; font-weight: 700; padding: 6px 10px; border-radius: 99px; background: #e2e8f0; color: #334155; }
+  .tab.on { background: var(--ink); color: #fff; }
+  .list { padding: 0 12px; display: flex; flex-direction: column; gap: 8px; }
+  .row { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; font-size: 13px; transition: background .3s; }
+  .row b { font-size: 14px; }
+  .row small { color: var(--muted); font-size: 11px; }
+  .pill { font-size: 10px; font-weight: 800; padding: 3px 8px; border-radius: 99px; align-self: center; text-transform: uppercase; letter-spacing: .3px; }
+  .p-sea { background: #dbeafe; color: #1d4ed8; } .p-port { background: #fef3c7; color: #92400e; } .p-ready { background: #dcfce7; color: #166534; } .p-wh { background: #f1f5f9; color: #475569; }
+  .owe { color: var(--bad); font-weight: 700; } .paid { color: var(--ok); font-weight: 700; }
+  .back { font-size: 13px; opacity: .9; }
+  .card { margin: 12px; background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 14px; }
+  .card h2 { font-size: 16px; }
+  .kv { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; font-size: 13px; margin-top: 8px; }
+  .kv span:nth-child(odd) { color: var(--muted); }
+  .steps { list-style: none; margin-top: 4px; }
+  .steps li { position: relative; padding: 0 0 14px 30px; font-size: 13px; color: var(--muted); }
+  .steps li::before { content: ""; position: absolute; left: 6px; top: 2px; width: 14px; height: 14px; border-radius: 50%; border: 2px solid #cbd5e1; background: #fff; transition: all .3s; }
+  .steps li::after { content: ""; position: absolute; left: 12px; top: 18px; bottom: 0; width: 2px; background: #e2e8f0; }
+  .steps li:last-child::after { display: none; }
+  .steps li.done { color: var(--ink); font-weight: 600; }
+  .steps li.done::before { background: var(--ok); border-color: var(--ok); }
+  .steps li.now::before { box-shadow: 0 0 0 5px rgba(22,163,74,.25); }
+  .steps small { display: block; font-weight: 400; color: var(--muted); font-size: 11px; }
+  .btn { display: block; width: calc(100% - 24px); margin: 8px 12px 0; padding: 12px; border-radius: 12px; border: 0; font: 700 14px Inter; color: #fff; background: var(--brand); text-align: center; transition: transform .1s; }
+  .btn.alt { background: #fff; color: var(--brand); border: 2px solid var(--brand); }
+  .btn.wa { background: var(--brand); }
+  .btn.small { display: inline-block; width: auto; margin: 0; padding: 6px 10px; font-size: 11px; border-radius: 8px; grid-column: 2; grid-row: 1 / span 2; align-self: center; }
+  .btn.sent { background: #94a3b8 !important; }
+  .press { transform: scale(.94); }
+  .toast { position: absolute; left: 12px; right: 12px; top: 40px; background: #14532d; color: #fff; padding: 12px 14px; border-radius: 12px; font-size: 14px; font-weight: 700;
+    transform: translateY(calc(-100% - 60px)); transition: transform .35s cubic-bezier(.3,1.4,.6,1); z-index: 5; box-shadow: 0 8px 20px rgba(0,0,0,.25); }
+  .toast.show { transform: translateY(0); }
+  .toast small { display: block; font-weight: 400; opacity: .85; }
+  .cust .bar { background: #0f172a; }
+  .big-status { text-align: center; padding: 18px 0 6px; }
+  .big-status div { font-size: 44px; }
+  .big-status b { display: block; font-size: 20px; margin-top: 4px; }
+  .big-status small { color: var(--muted); font-size: 12px; }
+  .url { margin: 8px 12px 0; font: 12px ui-monospace, monospace; background: #e2e8f0; padding: 8px 10px; border-radius: 8px; color: #334155; }
+
+  /* Fake finger */
+  #finger { position: absolute; z-index: 60; width: 46px; height: 46px; border-radius: 50%; background: rgba(255,255,255,.45); border: 3px solid #fff;
+    box-shadow: 0 4px 14px rgba(0,0,0,.35); transform: translate(-50%, -50%) scale(1); transition: left .5s ease, top .5s ease, transform .12s, opacity .3s; opacity: 0; left: 400px; top: 800px; }
+  #finger.down { transform: translate(-50%, -50%) scale(.75); background: rgba(255,255,255,.8); }
+
+  /* 4. Call to action */
+  #cta { background: linear-gradient(160deg, #2b6ce0 0%, #1e2a44 80%); display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; padding: 40px 50px; gap: 20px; color: #fff; }
+  #cta .q { font: 900 46px/1.08 Inter; letter-spacing: -1px; }
+  #cta .q em { font-style: normal; color: #fde047; }
+  #cta .logo { display: flex; align-items: center; gap: 14px; background: #fff; color: #1e2a44; padding: 14px 22px 14px 16px; border-radius: 20px; box-shadow: 0 12px 30px rgba(0,0,0,.3); text-align: left; }
+  #cta .logo b { display: block; font: 800 30px/1 'Baloo 2'; } #cta .logo b span { color: #2b6ce0; }
+  #cta .logo small { display: block; font: 600 14px Nunito, Inter; color: #4a5878; margin-top: 4px; }
+  @font-face { font-family: 'Baloo 2'; src: url(../../../rmr-hub/src/app/fonts/baloo-800.woff2); font-weight: 800; }
+  @font-face { font-family: Nunito; src: url(../../../rmr-hub/src/app/fonts/nunito.woff2); font-weight: 200 1000; }
+  #cta .sub { font: 600 21px/1.4 Inter; opacity: .92; }
+  #cta .wa-btn { background: #fff; color: #1e2a44; font: 800 22px Inter; padding: 14px 24px; border-radius: 99px; animation: pulse 1.2s infinite; }
+  @keyframes pulse { 50% { transform: scale(1.06); } }
+  #cta .fine { font-size: 13px; opacity: .6; }
+
+  /* Catalogue */
+  .shop .bar { background: #1e2a44; }
+  .url { margin: 8px 12px 0; }
+  .cats { display: flex; gap: 6px; padding: 10px 12px 8px; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 0 12px; }
+  .item { background: #fff; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; font-size: 12px; position: relative; transition: opacity .3s; }
+  .item .pic { aspect-ratio: 1/1; display: grid; place-items: center; font-size: 46px; }
+  .item div.t { padding: 6px 8px 8px; } .item b { display: block; font-size: 12px; } .item span { color: var(--muted); font-size: 11px; }
+  .item .price { position: absolute; top: 6px; right: 6px; background: #fff; border-radius: 99px; padding: 2px 8px; font-weight: 800; font-size: 11px; color: var(--ink); }
+  .item .gone { position: absolute; inset: 0 0 auto 0; aspect-ratio: 1/1; display: none; place-items: center; background: rgba(255,255,255,.65); font-weight: 800; color: #b91c1c; font-size: 13px; letter-spacing: .5px; }
+  .item.sold .gone { display: grid; } .item.sold .pic { filter: grayscale(1); }
+  .detail .pic { height: 230px; display: grid; place-items: center; font-size: 110px; }
+  .sizes { display: flex; gap: 8px; padding: 6px 12px; }
+  .size { width: 44px; height: 40px; border-radius: 10px; border: 2px solid var(--line); background: #fff; display: grid; place-items: center; font-weight: 800; font-size: 14px; transition: all .2s; }
+  .size.na { color: #cbd5e1; text-decoration: line-through; }
+  .size.sel { border-color: #2b6ce0; background: #2b6ce0; color: #fff; }
+  .lbl { padding: 10px 12px 0; font-size: 12px; font-weight: 700; color: var(--muted); }
+  .switch { width: 42px; height: 24px; border-radius: 99px; background: var(--ok); position: relative; grid-column: 2; grid-row: 1 / span 2; align-self: center; transition: background .2s; }
+  .switch::after { content: ""; position: absolute; top: 3px; left: 21px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: left .2s; }
+  .switch.off { background: #cbd5e1; } .switch.off::after { left: 3px; }
+  .row .ic { font-size: 22px; }
+  .row.new { background: #eff6ff; border-color: #93c5fd; }
+  #cta .logo { display: flex; }
+
+
+  /* Church demo app: church blue and gold on cream, serif headings */
+  @font-face { font-family: Newsreader; src: url(../../../fonts/newsreader-latin.woff2); font-weight: 200 800; }
+  @font-face { font-family: Newsreader; font-style: italic; src: url(../../../fonts/newsreader-italic-latin.woff2); font-weight: 200 800; }
+  :root { --navy: #0d2b5e; --blue: #1d4f9f; --gold: #c9a227; --gold-l: #e8cf7a; --cream: #f6f3ec; --card: #ffffff; --ink2: #24324a; }
+  #hook .big.small { font-size: 38px; }
+  .screen, .view { background: var(--cream); }
+  .screen { font-family: Nunito, sans-serif; color: var(--ink2); }
+  .serif { font-family: Newsreader, Georgia, serif; }
+  .hero2 { position: relative; height: 270px; color: #fff; overflow: hidden;
+    background: radial-gradient(120% 80% at 80% 15%, rgba(232,207,122,.55) 0%, rgba(232,207,122,0) 45%), linear-gradient(170deg, #2a63c0 0%, var(--navy) 75%); }
+  .hero2::after { content: ""; position: absolute; inset: auto 0 0 0; height: 120px; background: linear-gradient(transparent, rgba(13,43,94,.85)); }
+  .hero2 .art { position: absolute; right: -6px; top: 26px; width: 190px; opacity: .95; }
+  .hero2 .inner { position: absolute; left: 18px; right: 18px; bottom: 44px; z-index: 2; }
+  .badge { width: 46px; height: 46px; border-radius: 50%; background: #fff; display: grid; place-items: center; box-shadow: 0 4px 12px rgba(0,0,0,.25); margin-bottom: 10px; }
+  .yr { display: inline-block; border: 1.5px solid var(--gold-l); color: var(--gold-l); border-radius: 99px; padding: 3px 10px; font: 800 9px Nunito; letter-spacing: 1.2px; text-transform: uppercase; }
+  .welcome { display: block; color: var(--gold-l); font: 800 10px Nunito; letter-spacing: 2px; margin-top: 8px; }
+  .hero2 h2 { font: 600 30px/1.05 Newsreader, serif; margin-top: 2px; }
+  .hero2 p { font: italic 13px Newsreader, serif; opacity: .9; margin-top: 2px; }
+  .demo2 { position: absolute; top: 34px; left: 18px; z-index: 3; background: #fde047; color: #713f12; font: 800 9px/1 Nunito; padding: 4px 6px; border-radius: 4px; letter-spacing: .5px; }
+  .tiles2 { position: relative; z-index: 3; margin: -30px 12px 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .tile2 { background: var(--card); border-radius: 16px; padding: 12px 4px 10px; text-align: center; font: 800 12px Nunito; color: var(--ink2); box-shadow: 0 6px 16px rgba(13,43,94,.10); }
+  .tile2 svg { display: block; margin: 0 auto 5px; width: 24px; height: 24px; stroke: var(--gold); fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .votd { margin: 12px 12px 0; background: var(--card); border-radius: 16px; padding: 12px 14px; box-shadow: 0 6px 16px rgba(13,43,94,.08); }
+  .votd small { font: 800 9px Nunito; letter-spacing: 1.5px; color: var(--gold); }
+  .votd p { font: 15px/1.35 Newsreader, serif; color: var(--ink2); margin-top: 4px; }
+  .tabbar { position: absolute; left: 0; right: 0; bottom: 0; height: 58px; background: #fff; border-top: 1px solid #e7e2d6; display: grid; grid-template-columns: repeat(5, 1fr); align-items: center; z-index: 4; }
+  .tabbar span { text-align: center; font: 700 9px Nunito; color: #8a93a6; }
+  .tabbar span svg { display: block; margin: 0 auto 2px; width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .tabbar span.on { color: var(--gold); }
+  .head2 { background: linear-gradient(160deg, #2a63c0, var(--navy)); color: #fff; padding: 34px 16px 14px; }
+  .head2 .back { font: 700 12px Nunito; color: var(--gold-l); }
+  .head2 h1 { font: 600 24px/1.1 Newsreader, serif; display: flex; align-items: center; gap: 8px; margin-top: 2px; }
+  .head2 h1 .demo { font-family: Nunito; }
+  .head2 p { font: 12px Nunito; opacity: .85; }
+  .c2 { margin: 12px; background: var(--card); border-radius: 16px; padding: 14px; box-shadow: 0 6px 16px rgba(13,43,94,.08); }
+  .lbl2 { font: 800 10px Nunito; letter-spacing: 1.5px; color: var(--gold); text-transform: uppercase; }
+  .compose { font: 16px/1.4 Newsreader, serif; min-height: 70px; margin-top: 6px; color: var(--ink2); }
+  .opts { display: flex; gap: 6px; padding: 0 12px; flex-wrap: wrap; }
+  .opt { font: 800 11px Nunito; padding: 6px 10px; border-radius: 99px; background: #fff; color: var(--blue); border: 1.5px solid #d7e1f3; }
+  .btn2 { display: block; width: calc(100% - 24px); margin: 12px 12px 0; padding: 13px; border-radius: 14px; border: 0; font: 800 14px Nunito; color: #fff; background: var(--navy); text-align: center; transition: transform .1s, background .3s; }
+  .btn2.goldb { background: var(--gold); color: #2b2205; }
+  .notif { position: absolute; left: 10px; right: 10px; top: 30px; background: rgba(255,255,255,.97); color: var(--ink); border-radius: 16px; padding: 10px 12px; box-shadow: 0 10px 24px rgba(0,0,0,.25); font: 12px Nunito;
+    display: grid; grid-template-columns: 34px 1fr; gap: 0 10px; align-items: center; opacity: 0; transform: translateY(-20px); transition: all .35s; z-index: 6; }
+  .notif.show { opacity: 1; transform: none; }
+  .notif .ap { width: 34px; height: 34px; border-radius: 9px; background: var(--navy); display: grid; place-items: center; grid-row: span 2; }
+  .notif b { font-size: 12px; }
+  .srow { display: grid; grid-template-columns: 54px 1fr 36px; gap: 0 12px; align-items: center; background: var(--card); border-radius: 16px; padding: 10px; box-shadow: 0 4px 12px rgba(13,43,94,.07); }
+  .srow .art2 { width: 54px; height: 54px; border-radius: 12px; grid-row: span 2; background: linear-gradient(150deg, #2a63c0, var(--navy)); display: grid; place-items: center; }
+  .srow .art2 svg { width: 24px; height: 24px; stroke: var(--gold-l); fill: none; stroke-width: 1.8; }
+  .srow b { font: 600 16px/1.15 Newsreader, serif; color: var(--ink2); }
+  .srow small { font: 11px Nunito; color: #7b8496; }
+  .srow .pl { width: 36px; height: 36px; border-radius: 50%; background: var(--gold); color: #2b2205; display: grid; place-items: center; grid-row: span 2; font-size: 13px; font-weight: 900; }
+  .srow.new { outline: 2px solid var(--gold-l); }
+  .sl { display: flex; flex-direction: column; gap: 10px; padding: 12px; }
+  .bar-p { margin: 0 12px; height: 4px; border-radius: 4px; background: #e7e2d6; overflow: hidden; } .bar-p i { display: block; height: 100%; width: 0; background: var(--gold); transition: width 3s linear; }
+  .pr { background: var(--card); border-radius: 16px; padding: 12px 14px; box-shadow: 0 4px 12px rgba(13,43,94,.07); }
+  .pr .who { display: flex; justify-content: space-between; align-items: center; font: 700 11px Nunito; color: #7b8496; }
+  .pr q { display: block; font: 16px/1.35 Newsreader, serif; color: var(--ink2); margin: 4px 0 8px; quotes: none; }
+  .lock { font: 800 9px Nunito; color: var(--blue); background: #e8eefa; border-radius: 99px; padding: 3px 8px; }
+  .pray { font: 800 12px Nunito; color: var(--navy); border: 1.5px solid var(--navy); border-radius: 99px; padding: 6px 12px; display: inline-block; transition: all .2s; }
+  .pray.done { background: var(--navy); color: #fff; }
+  .crow { display: grid; grid-template-columns: 42px 1fr auto; gap: 0 12px; align-items: center; background: var(--card); border-radius: 16px; padding: 10px 12px; box-shadow: 0 4px 12px rgba(13,43,94,.07); }
+  .avatar { width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; font: 800 16px Nunito; color: #fff; grid-row: span 2; }
+  .crow b { font: 600 17px Newsreader, serif; } .crow small { font: 11px Nunito; color: #7b8496; }
+  .reach { font: 800 11px Nunito; color: #2b2205; background: var(--gold); border-radius: 99px; padding: 7px 12px; grid-row: span 2; transition: all .2s; }
+  .reach.done { background: #16a34a; color: #fff; }
+  .tip { margin: 4px 12px; font: italic 14px Newsreader, serif; color: #5b6476; text-align: center; }
+  .evhero { margin: 12px; height: 120px; border-radius: 18px; color: #fff; padding: 14px 16px; display: flex; flex-direction: column; justify-content: flex-end;
+    background: radial-gradient(90% 90% at 85% 10%, rgba(232,207,122,.6), transparent 55%), linear-gradient(160deg, #2a63c0, var(--navy)); }
+  .evhero small { font: 800 9px Nunito; letter-spacing: 1.5px; color: var(--gold-l); text-transform: uppercase; }
+  .evhero b { font: 600 26px Newsreader, serif; }
+  .rsvp { display: flex; gap: 8px; padding: 0 12px; }
+  .rsvp div { flex: 1; text-align: center; border-radius: 14px; padding: 10px 4px; background: var(--card); box-shadow: 0 4px 12px rgba(13,43,94,.07); font: 600 26px Newsreader, serif; color: var(--navy); }
+  .rsvp small { display: block; font: 800 10px Nunito; color: #7b8496; }
+  .plan { margin: 12px; font: 12px Nunito; color: #5b6476; display: flex; justify-content: space-around; }
+  .wk { padding: 12px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .wk div { background: var(--card); border-radius: 16px; padding: 12px; box-shadow: 0 4px 12px rgba(13,43,94,.07); opacity: 0; transform: scale(.85); transition: all .35s cubic-bezier(.3,1.6,.6,1); }
+  .wk div.show { opacity: 1; transform: none; }
+  .wk b { display: block; font: 600 32px/1 Newsreader, serif; color: var(--navy); } .wk small { font: 700 11px Nunito; color: #7b8496; }
+  .heart { margin: 6px 12px 0; text-align: center; font: italic 18px Newsreader, serif; color: var(--navy); opacity: 0; transition: opacity .6s; }
+  .heart.show { opacity: 1; }
+  .gc { display: flex; gap: 6px; padding: 0 22px; position: absolute; top: 160px; left: 0; right: 0; }
+  .gc span { flex: 1; background: #fff; border-radius: 10px; padding: 6px 4px; font-size: 10px; font-weight: 700; text-align: center; color: #475569; border: 1px solid #cbd5e1; }
+  .toast { background: var(--navy); font-family: Nunito; border-left: 4px solid var(--gold); }
+
+  /* full-length extras */
+  .livecard { margin: 12px 12px 0; background: linear-gradient(135deg, #7f1d1d, #b91c1c); color: #fff; border-radius: 16px; padding: 12px 14px; display: grid; grid-template-columns: 14px 1fr auto; gap: 10px; align-items: center; box-shadow: 0 6px 16px rgba(127,29,29,.3); }
+  .livecard .dot { width: 12px; height: 12px; border-radius: 50%; background: #fff; animation: blink 1s infinite; }
+  @keyframes blink { 50% { opacity: .3; } }
+  .livecard b { font: 800 14px Nunito; display: block; } .livecard small { font: 11px Nunito; opacity: .85; }
+  .livecard .watch { background: #fff; color: #7f1d1d; font: 800 12px Nunito; border-radius: 99px; padding: 6px 12px; }
+  .lockscreen { position: absolute; inset: 0; background: radial-gradient(120% 80% at 50% 0%, #3b6fd1 0%, #0d2b5e 70%); color: #fff; text-align: center; padding-top: 80px; }
+  .lockscreen .time { font: 300 72px/1 Nunito; } .lockscreen .date { font: 700 16px Nunito; opacity: .85; margin-top: 6px; }
+  .lockscreen .notif { text-align: left; }
+  .field { margin-top: 6px; min-height: 30px; font: 17px/1.35 Newsreader, serif; color: var(--ink2); border-bottom: 1.5px solid #e7e2d6; padding-bottom: 6px; }
+  .task { opacity: 0; transform: translateY(14px); transition: all .4s; border-left: 4px solid var(--gold); }
+  .task.show { opacity: 1; transform: none; }
+  .task small { font: 12px Nunito; color: #7b8496; }
+  .wk { gap: 8px; } .wk div { padding: 10px 12px; } .wk b { font-size: 26px; }
+  #reflect { background: radial-gradient(120% 70% at 50% 20%, #2a63c0 0%, #0d2b5e 55%, #070f22 100%); color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 0 44px; gap: 28px; }
+  #reflect .names { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; max-width: 420px; }
+  #reflect .names span { font: 700 13px Nunito; border: 1.5px solid rgba(232,207,122,.6); color: #e8cf7a; border-radius: 99px; padding: 6px 12px; opacity: 0; transform: translateY(8px); transition: all .5s; }
+  #reflect .names span.show { opacity: 1; transform: none; }
+  #reflect .rq { font: 400 40px/1.15 Newsreader, serif; } #reflect .rq em { color: #e8cf7a; }
+  #reflect .rs { font: italic 22px/1.4 Newsreader, serif; color: #dbe6fb; opacity: 0; transition: opacity 1s; }
+  #reflect .rs.show { opacity: 1; }
+
+  html,body{width:auto;height:auto;overflow:visible;background:#222}
+  .screen{width:356px;height:616px;border-radius:0;margin:0 0 10px 0;display:inline-block;vertical-align:top}
+  .view{position:absolute;inset:0;transform:none!important;opacity:1!important}
+  .search{margin:12px 12px 0;background:#fff;border-radius:12px;padding:10px 12px;font:13px Nunito;color:#8a93a6;box-shadow:0 4px 12px rgba(13,43,94,.06)}
+  .chips2{display:flex;gap:6px;padding:10px 12px 2px}.chips2 span{font:800 11px Nunito;padding:6px 11px;border-radius:99px;background:#fff;color:var(--navy);border:1.5px solid #e7e2d6}.chips2 span.on{background:var(--navy);color:#fff;border-color:var(--navy)}
+  .sl2{display:flex;flex-direction:column;gap:8px;padding:10px 12px}
+  .tagx{font:800 10px Nunito;border-radius:99px;padding:4px 9px;background:#e8eefa;color:var(--blue);grid-row:span 2;white-space:nowrap}
+  .tagx.g{background:#dcfce7;color:#166534}.tagx.y{background:#fef3c7;color:#92400e}.tagx.r{background:#fee2e2;color:#b91c1c}
+  .stat3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;padding:12px 12px 0}
+  .stat3 div{background:#fff;border-radius:14px;padding:10px 6px;text-align:center;box-shadow:0 4px 12px rgba(13,43,94,.07)}
+  .stat3 b{display:block;font:600 24px/1 Newsreader,serif;color:var(--navy)}.stat3 small{font:800 9px Nunito;color:#7b8496;letter-spacing:.5px;text-transform:uppercase}
+  .bigsum{margin:12px;border-radius:18px;padding:16px;color:#fff;background:linear-gradient(150deg,#2a63c0,var(--navy));box-shadow:0 8px 20px rgba(13,43,94,.25)}
+  .bigsum small{font:800 9px Nunito;letter-spacing:1.5px;color:var(--gold-l);text-transform:uppercase}.bigsum b{display:block;font:600 34px/1.1 Newsreader,serif;margin:4px 0}.bigsum p{font:12px Nunito;opacity:.9}
+  .rowx{display:flex;justify-content:space-between;align-items:center;font:13px Nunito;color:var(--ink2);padding:7px 0;border-bottom:1px solid #f0ebe0}.rowx:last-child{border:0}.rowx b{font:800 13px Nunito}
+  .bars3{display:flex;align-items:flex-end;gap:7px;height:120px;padding:6px 4px 0}.bars3 div{flex:1;border-radius:6px 6px 0 0;background:linear-gradient(180deg,var(--gold-l),var(--gold))}.bars3 div.lo{background:#cbd5e1}
+  .lbls{display:flex;gap:7px;padding:4px 4px 0}.lbls span{flex:1;text-align:center;font:700 9px Nunito;color:#7b8496}
+  .ie{display:flex;gap:10px;align-items:flex-end;height:110px;padding:8px 6px 0}.ie .m{flex:1;display:flex;gap:3px;align-items:flex-end;height:100%}.ie i{flex:1;border-radius:4px 4px 0 0}.ie i.in{background:var(--blue)}.ie i.ex{background:var(--gold)}
+  .legend{display:flex;gap:14px;font:700 10px Nunito;color:#7b8496;padding:6px 6px 0}.legend i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+  .qr2{display:inline-grid;grid-template-columns:repeat(7,8px);gap:1px;padding:5px;background:#fff;border-radius:6px}.qr2 i{width:8px;height:8px;background:var(--navy)}.qr2 i.o{background:#fff}
+</style></head><body><div class="screen" id="v-members"><div class="view"><div class="head2"><h1>Members <span class="demo">DEMO</span></h1><p>New Dawn Chapel · 248 members</p></div>
+<div class="search">🔍  Search members, families, phone…</div>
+<div class="chips2"><span class="on">All 248</span><span>Families 86</span><span>New 18</span><span>Leaders 24</span></div>
+<div class="sl2"><div class="crow"><span class="avatar" style="background:#1d4f9f">DO</span><b>David &amp; Ruth O.</b><span class="tagx ">Family</span><small>Family of 4 · since 2019</small></div><div class="crow"><span class="avatar" style="background:#c9a227">GL</span><b>Grace L.</b><span class="tagx y">Leader</span><small>Choir leader · since 2016</small></div>
+<div class="crow"><span class="avatar" style="background:#7a3b5c">SP</span><b>Samuel P.</b><span class="tagx ">Member</span><small>Usher · since 2021</small></div><div class="crow"><span class="avatar" style="background:#2f7a6a">HK</span><b>Hannah K.</b><span class="tagx g">New</span><small>Joined last month</small></div><div class="crow"><span class="avatar" style="background:#5a4a9a">MT</span><b>Michael T.</b><span class="tagx ">Member</span><small>Youth · since 2023</small></div></div><div class="tabbar"><span class=""><svg viewBox="0 0 24 24"><path d="M4 11 12 4l8 7v9H4z"/></svg>Home</span><span class="on"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2 20c0-4 3-6 7-6s7 2 7 6M16 4a3.5 3.5 0 0 1 0 7M22 20c0-3-2-5-5-5.5"/></svg>Members</span><span class=""><svg viewBox="0 0 24 24"><path d="M12 21s-8-5-8-11a4.5 4.5 0 0 1 8-3 4.5 4.5 0 0 1 8 3c0 6-8 11-8 11z"/></svg>Giving</span><span class=""><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/></svg>Reports</span><span class=""><svg viewBox="0 0 24 24"><path d="M5 7h14M5 12h14M5 17h14"/></svg>More</span></div></div></div><div class="screen" id="v-attend"><div class="view"><div class="head2"><p class="back">‹ Services</p><h1>Sunday service <span class="demo">DEMO</span></h1><p>Check-in · today · sample data</p></div>
+<div class="stat3"><div><b>212</b><small>Present</small></div><div><b>9</b><small>First-timers</small></div><div><b>87%</b><small>Of members</small></div></div>
+<div class="c2" style="display:flex;align-items:center;gap:12px"><div class="qr2"><i class="o"></i><i></i><i></i><i></i><i></i><i class="o"></i><i></i><i class="o"></i><i></i><i class="o"></i><i></i><i></i><i></i><i></i><i class="o"></i><i></i><i class="o"></i><i></i><i class="o"></i><i></i><i></i><i></i><i></i><i class="o"></i><i></i><i class="o"></i><i></i><i class="o"></i><i></i><i></i><i></i><i></i><i class="o"></i><i></i><i class="o"></i><i></i><i class="o"></i><i></i><i></i><i></i><i></i><i class="o"></i><i></i><i class="o"></i><i></i><i class="o"></i><i></i><i></i><i></i></div><div><b style="font:600 16px Newsreader,serif">Scan to check in</b><p style="font:12px Nunito;color:#7b8496;margin-top:2px">At the door, or from the app</p></div></div>
+<div class="sl2" style="padding-top:0"><div class="crow"><span class="avatar" style="background:#1d4f9f">DO</span><b>David &amp; Ruth O.</b><span class="tagx g">✓ In</span><small>4 checked in · 9:52</small></div><div class="crow"><span class="avatar" style="background:#2f7a6a">HK</span><b>Hannah K.</b><span class="tagx y">New</span><small>First-timer · 9:58</small></div><div class="crow"><span class="avatar" style="background:#7a3b5c">SP</span><b>Samuel P.</b><span class="tagx g">✓ In</span><small>Usher · 9:31</small></div></div><div class="tabbar"><span class=""><svg viewBox="0 0 24 24"><path d="M4 11 12 4l8 7v9H4z"/></svg>Home</span><span class="on"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2 20c0-4 3-6 7-6s7 2 7 6M16 4a3.5 3.5 0 0 1 0 7M22 20c0-3-2-5-5-5.5"/></svg>Members</span><span class=""><svg viewBox="0 0 24 24"><path d="M12 21s-8-5-8-11a4.5 4.5 0 0 1 8-3 4.5 4.5 0 0 1 8 3c0 6-8 11-8 11z"/></svg>Giving</span><span class=""><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/></svg>Reports</span><span class=""><svg viewBox="0 0 24 24"><path d="M5 7h14M5 12h14M5 17h14"/></svg>More</span></div></div></div><div class="screen" id="v-giving"><div class="view"><div class="head2"><h1>Tithes &amp; offerings <span class="demo">DEMO</span></h1><p>Records · this month · sample data</p></div>
+<div class="bigsum"><small>Recorded this month</small><b>14,820</b><p>Tithes 9,600 · Offerings 3,920 · Building fund 1,300</p></div>
+<div class="c2"><span class="lbl2">Recent records</span>
+<div class="rowx"><span>Tithe · Samuel P.</span><b>120</b></div><div class="rowx"><span>Offering · Sunday service</span><b>1,045</b></div><div class="rowx"><span>Building fund · Grace L.</span><b>200</b></div><div class="rowx"><span>Tithe · David O.</span><b>150</b></div></div>
+<div class="tip">Every gift recorded, with a statement for each member.</div><div class="tabbar"><span class=""><svg viewBox="0 0 24 24"><path d="M4 11 12 4l8 7v9H4z"/></svg>Home</span><span class=""><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2 20c0-4 3-6 7-6s7 2 7 6M16 4a3.5 3.5 0 0 1 0 7M22 20c0-3-2-5-5-5.5"/></svg>Members</span><span class="on"><svg viewBox="0 0 24 24"><path d="M12 21s-8-5-8-11a4.5 4.5 0 0 1 8-3 4.5 4.5 0 0 1 8 3c0 6-8 11-8 11z"/></svg>Giving</span><span class=""><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/></svg>Reports</span><span class=""><svg viewBox="0 0 24 24"><path d="M5 7h14M5 12h14M5 17h14"/></svg>More</span></div></div></div><div class="screen" id="v-finance"><div class="view"><div class="head2"><h1>Finances <span class="demo">DEMO</span></h1><p>Income and expenses · sample data</p></div>
+<div class="stat3"><div><b>14.8k</b><small>Income</small></div><div><b>9.2k</b><small>Expenses</small></div><div><b>5.6k</b><small>Balance</small></div></div>
+<div class="c2"><span class="lbl2">Last 6 months</span>
+<div class="ie"><div class="m"><i class="in" style="height:70%"></i><i class="ex" style="height:52%"></i></div><div class="m"><i class="in" style="height:76%"></i><i class="ex" style="height:58%"></i></div><div class="m"><i class="in" style="height:68%"></i><i class="ex" style="height:61%"></i></div><div class="m"><i class="in" style="height:82%"></i><i class="ex" style="height:55%"></i></div><div class="m"><i class="in" style="height:88%"></i><i class="ex" style="height:60%"></i></div><div class="m"><i class="in" style="height:94%"></i><i class="ex" style="height:62%"></i></div></div>
+<div class="lbls"><span>Jul</span><span>Aug</span><span>Sep</span><span>Oct</span><span>Nov</span><span>Dec</span></div>
+<div class="legend"><span><i style="background:var(--blue)"></i>Income</span><span><i style="background:var(--gold)"></i>Expenses</span></div></div>
+<div class="c2" style="margin-top:0"><div class="rowx"><span>Utilities</span><b>2,140</b></div><div class="rowx"><span>Outreach</span><b>3,300</b></div><div class="rowx"><span>Maintenance</span><b>1,760</b></div></div><div class="tabbar"><span class=""><svg viewBox="0 0 24 24"><path d="M4 11 12 4l8 7v9H4z"/></svg>Home</span><span class=""><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2 20c0-4 3-6 7-6s7 2 7 6M16 4a3.5 3.5 0 0 1 0 7M22 20c0-3-2-5-5-5.5"/></svg>Members</span><span class=""><svg viewBox="0 0 24 24"><path d="M12 21s-8-5-8-11a4.5 4.5 0 0 1 8-3 4.5 4.5 0 0 1 8 3c0 6-8 11-8 11z"/></svg>Giving</span><span class="on"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/></svg>Reports</span><span class=""><svg viewBox="0 0 24 24"><path d="M5 7h14M5 12h14M5 17h14"/></svg>More</span></div></div></div><div class="screen" id="v-depts"><div class="view"><div class="head2"><h1>Departments <span class="demo">DEMO</span></h1><p>Ministries and their leaders</p></div>
+<div class="sl2"><div class="crow"><span class="avatar" style="background:#c9a227">🎵</span><b>Choir</b><span class="tagx ">24</span><small>Leader: Grace L. · practice Thu</small></div><div class="crow"><span class="avatar" style="background:#1d4f9f">✨</span><b>Youth</b><span class="tagx ">41</span><small>Leader: Michael T. · Fri 7pm</small></div><div class="crow"><span class="avatar" style="background:#7a3b5c">🤝</span><b>Ushering</b><span class="tagx ">16</span><small>Leader: Samuel P.</small></div><div class="crow"><span class="avatar" style="background:#2f7a6a">🎥</span><b>Media</b><span class="tagx ">9</span><small>Live stream and sound</small></div><div class="crow"><span class="avatar" style="background:#5a4a9a">🧸</span><b>Children</b><span class="tagx ">12</span><small>Sunday school, 3 classes</small></div><div class="crow"><span class="avatar" style="background:#b0526a">🌸</span><b>Women's fellowship</b><span class="tagx ">35</span><small>Monthly, first Saturday</small></div></div><div class="tabbar"><span class=""><svg viewBox="0 0 24 24"><path d="M4 11 12 4l8 7v9H4z"/></svg>Home</span><span class="on"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2 20c0-4 3-6 7-6s7 2 7 6M16 4a3.5 3.5 0 0 1 0 7M22 20c0-3-2-5-5-5.5"/></svg>Members</span><span class=""><svg viewBox="0 0 24 24"><path d="M12 21s-8-5-8-11a4.5 4.5 0 0 1 8-3 4.5 4.5 0 0 1 8 3c0 6-8 11-8 11z"/></svg>Giving</span><span class=""><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/></svg>Reports</span><span class=""><svg viewBox="0 0 24 24"><path d="M5 7h14M5 12h14M5 17h14"/></svg>More</span></div></div></div><div class="screen" id="v-reports"><div class="view"><div class="head2"><h1>Church reports <span class="demo">DEMO</span></h1><p>Last 8 weeks · sample data</p></div>
+<div class="stat3"><div><b>+12%</b><small>Attendance</small></div><div><b>18</b><small>New members</small></div><div><b>94%</b><small>Rota filled</small></div></div>
+<div class="c2"><span class="lbl2">Sunday attendance</span>
+<div class="bars3"><div style="height:66%"></div><div style="height:70%"></div><div style="height:64%"></div><div style="height:73%"></div><div style="height:78%"></div><div style="height:75%"></div><div style="height:84%"></div><div style="height:90%"></div></div>
+<div class="lbls"><span>W1</span><span>W2</span><span>W3</span><span>W4</span><span>W5</span><span>W6</span><span>W7</span><span>W8</span></div></div>
+<div class="tip">Share a report with the leaders in one tap.</div><div class="tabbar"><span class=""><svg viewBox="0 0 24 24"><path d="M4 11 12 4l8 7v9H4z"/></svg>Home</span><span class=""><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2 20c0-4 3-6 7-6s7 2 7 6M16 4a3.5 3.5 0 0 1 0 7M22 20c0-3-2-5-5-5.5"/></svg>Members</span><span class=""><svg viewBox="0 0 24 24"><path d="M12 21s-8-5-8-11a4.5 4.5 0 0 1 8-3 4.5 4.5 0 0 1 8 3c0 6-8 11-8 11z"/></svg>Giving</span><span class="on"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/></svg>Reports</span><span class=""><svg viewBox="0 0 24 24"><path d="M5 7h14M5 12h14M5 17h14"/></svg>More</span></div></div></div><div class="screen" id="v-assets"><div class="view"><div class="head2"><h1>Church assets <span class="demo">DEMO</span></h1><p>Equipment and property</p></div>
+<div class="sl2"><div class="crow"><span class="avatar" style="background:#1d4f9f">🎛️</span><b>Sound desk</b><span class="tagx g">Good</span><small>Checked 2 weeks ago</small></div><div class="crow"><span class="avatar" style="background:#7a3b5c">📽️</span><b>Projector</b><span class="tagx r">Repair</span><small>Reported by Media team</small></div><div class="crow"><span class="avatar" style="background:#c9a227">🪑</span><b>Chairs (250)</b><span class="tagx g">Good</span><small>Main hall</small></div><div class="crow"><span class="avatar" style="background:#2f7a6a">🎹</span><b>Keyboard</b><span class="tagx y">Out</span><small>On loan to Youth</small></div><div class="crow"><span class="avatar" style="background:#5a4a9a">🚐</span><b>Church van</b><span class="tagx y">Due soon</span><small>Service due 14 Dec</small></div></div>
+<div class="tip">Know what you own, where it is, and what needs fixing.</div><div class="tabbar"><span class=""><svg viewBox="0 0 24 24"><path d="M4 11 12 4l8 7v9H4z"/></svg>Home</span><span class=""><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2 20c0-4 3-6 7-6s7 2 7 6M16 4a3.5 3.5 0 0 1 0 7M22 20c0-3-2-5-5-5.5"/></svg>Members</span><span class=""><svg viewBox="0 0 24 24"><path d="M12 21s-8-5-8-11a4.5 4.5 0 0 1 8-3 4.5 4.5 0 0 1 8 3c0 6-8 11-8 11z"/></svg>Giving</span><span class=""><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/></svg>Reports</span><span class="on"><svg viewBox="0 0 24 24"><path d="M5 7h14M5 12h14M5 17h14"/></svg>More</span></div></div></div><div class="screen" id="v-roles"><div class="view"><div class="head2"><h1>Roles &amp; access <span class="demo">DEMO</span></h1><p>Who can see what</p></div>
+<div class="sl2"><div class="crow"><span class="avatar" style="background:#1d4f9f">P</span><b>Pastor</b><span class="tagx g">Full</span><small>Everything</small></div><div class="crow"><span class="avatar" style="background:#c9a227">T</span><b>Treasurer</b><span class="tagx y">Finance</span><small>Tithes, offerings and finances</small></div><div class="crow"><span class="avatar" style="background:#7a3b5c">S</span><b>Secretary</b><span class="tagx ">Records</span><small>Members, events, attendance</small></div><div class="crow"><span class="avatar" style="background:#2f7a6a">L</span><b>Department leaders</b><span class="tagx ">Team</span><small>Their own team only</small></div><div class="crow"><span class="avatar" style="background:#5a4a9a">M</span><b>Members</b><span class="tagx ">Self</span><small>Their own profile and giving</small></div></div>
+<div class="tip">🔒 Private records stay private. Everyone sees only what their role allows.</div><div class="tabbar"><span class=""><svg viewBox="0 0 24 24"><path d="M4 11 12 4l8 7v9H4z"/></svg>Home</span><span class=""><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2 20c0-4 3-6 7-6s7 2 7 6M16 4a3.5 3.5 0 0 1 0 7M22 20c0-3-2-5-5-5.5"/></svg>Members</span><span class=""><svg viewBox="0 0 24 24"><path d="M12 21s-8-5-8-11a4.5 4.5 0 0 1 8-3 4.5 4.5 0 0 1 8 3c0 6-8 11-8 11z"/></svg>Giving</span><span class=""><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/></svg>Reports</span><span class="on"><svg viewBox="0 0 24 24"><path d="M5 7h14M5 12h14M5 17h14"/></svg>More</span></div></div></div></body></html>
