@@ -7,3 +7,6 @@
   `marketing/tiktok/videos/05-church-full/stage.html` ("New Dawn Chapel", made-up, marked DEMO), taken with `shots.mjs`.
 - Brand rules apply: RMR blue blocks logo, Baloo 2 and Nunito, no country, contact by email (no phone or WhatsApp),
   no price until one is set.
+
+`flyer-church-app-full.png`: the fuller version (14 features, two columns), from `flyer-full.html`. This is the one for
+Prince's personal Facebook. Re-render with `node shoot.mjs flyer-full.html flyer-church-app-full.png 1080 1350`.
