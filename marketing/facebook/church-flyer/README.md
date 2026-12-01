@@ -10,3 +10,6 @@
 
 `flyer-church-app-full.png`: the fuller version (14 features, two columns), from `flyer-full.html`. This is the one for
 Prince's personal Facebook. Re-render with `node shoot.mjs flyer-full.html flyer-church-app-full.png 1080 1350`.
+
+`flyer-church-app-square.png`: 1080×1080 square version of the full flyer (feature titles only, to fit), from
+`flyer-square.html`. Re-render with `node shoot.mjs flyer-square.html flyer-church-app-square.png 1080 1080`.
