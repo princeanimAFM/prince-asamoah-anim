@@ -1,0 +1,396 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>How we think before we build: shipping</title>
+<style>
+  @font-face { font-family: 'Baloo 2'; src: url(../../../../rmr-hub/src/app/fonts/baloo-800.woff2); font-weight: 800; }
+  @font-face { font-family: Nunito; src: url(../../../../rmr-hub/src/app/fonts/nunito.woff2); font-weight: 200 1000; }
+  @font-face { font-family: Newsreader; src: url(../../../../fonts/newsreader-latin.woff2); font-weight: 200 800; }
+  @font-face { font-family: Newsreader; font-style: italic; src: url(../../../../fonts/newsreader-italic-latin.woff2); font-weight: 200 800; }
+  :root { --navy: #1e2a44; --blue: #2b6ce0; --blue2: #5a92ee; --blue3: #9dc0f7; --paper: #f4f7fc; --ink: #1e2a44; --muted: #6b7a96;
+    --red: #e5484d; --green: #16a34a; --amber: #d97706; --card: #fff; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 1080px; height: 1920px; overflow: hidden; }
+  #root { position: relative; width: 540px; height: 960px; overflow: hidden; transform: scale(2); transform-origin: 0 0; background: var(--navy);
+    font-family: Nunito, Inter, sans-serif; color: var(--ink); }
+  .scene { position: absolute; inset: 0; opacity: 0; transition: opacity .4s ease; pointer-events: none; }
+  .scene.on { opacity: 1; }
+  .navybg { background: radial-gradient(120% 70% at 50% 20%, #2f4a80 0%, #1e2a44 60%, #141c2f 100%); }
+
+  /* Captions: upper-middle, clear of TikTok's buttons */
+  #cap { position: absolute; left: 28px; right: 72px; top: 70px; z-index: 50; text-align: center;
+    font: 900 24px/1.25 Nunito, sans-serif; color: #fff; text-shadow: 0 2px 8px rgba(0,0,0,.5); min-height: 60px; }
+  #cap span { background: rgba(20,28,47,.82); padding: 6px 12px; border-radius: 10px; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+  #cap mark { background: none; color: #fde047; }
+
+  .logo { display: flex; align-items: center; gap: 12px; }
+  .logo b { display: block; font: 800 26px/1 'Baloo 2'; color: #fff; } .logo b span { color: var(--blue3); }
+  .logo small { display: block; font: 700 12px Nunito; color: rgba(255,255,255,.7); margin-top: 3px; }
+
+  /* Hook */
+  #hook { display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; gap: 22px; padding: 40px 44px; color: #fff; }
+  #hook .kick { font: 900 15px Nunito; letter-spacing: 4px; color: var(--blue3); }
+  #hook .big { font: 800 58px/1.0 'Baloo 2'; letter-spacing: -.5px; }
+  #hook .big em { font-style: normal; color: #fde047; }
+  #hook .sub { font: italic 500 26px/1.3 Newsreader, serif; color: rgba(255,255,255,.9); }
+  #hook .box { font-size: 80px; animation: bob 1.4s ease-in-out infinite; }
+  @keyframes bob { 50% { transform: translateY(-10px) rotate(-5deg); } }
+
+  /* Journey: follow one box */
+  #journey { background: var(--paper); }
+  .path { position: absolute; left: 70px; right: 70px; top: 190px; bottom: 90px; }
+  .path::before { content: ""; position: absolute; left: 39px; top: 30px; bottom: 30px; width: 4px; background: repeating-linear-gradient(var(--blue3) 0 10px, transparent 10px 18px); }
+  .stop { position: absolute; left: 0; display: flex; align-items: center; gap: 18px; opacity: .25; transition: opacity .4s; }
+  .stop.on { opacity: 1; }
+  .stop i { width: 82px; height: 82px; border-radius: 50%; background: #fff; display: grid; place-items: center; font-size: 38px; font-style: normal;
+    box-shadow: 0 6px 18px rgba(30,42,68,.12); border: 3px solid var(--blue3); }
+  .stop.on i { border-color: var(--blue); }
+  .stop b { font: 800 24px 'Baloo 2'; color: var(--navy); } .stop small { display: block; font: 700 14px Nunito; color: var(--muted); }
+  #mover { position: absolute; left: 112px; font-size: 40px; transition: top .7s cubic-bezier(.5,0,.3,1); z-index: 3; }
+
+  /* The wall of problems */
+  #wall { background: #18223a; }
+  .board { position: absolute; left: 22px; right: 22px; top: 170px; display: grid; grid-template-columns: 1fr 1fr; gap: 16px 14px; transition: opacity .4s, filter .4s; }
+  .pc { background: #fff; border-radius: 14px; padding: 14px 14px 13px; min-height: 118px; position: relative; box-shadow: 0 10px 24px rgba(0,0,0,.3);
+    transform: scale(.6) rotate(var(--r, 0deg)); opacity: 0; transition: transform .35s cubic-bezier(.3,1.6,.6,1), opacity .25s, background .3s; }
+  .pc.show { transform: scale(1) rotate(var(--r, 0deg)); opacity: 1; }
+  .pc .tag { display: inline-block; font: 900 10px Nunito; letter-spacing: 1.5px; color: #fff; background: var(--red); border-radius: 99px; padding: 3px 8px; }
+  .pc .e { position: absolute; right: 12px; top: 10px; font-size: 26px; }
+  .pc p { margin-top: 10px; font: 800 18px/1.2 Nunito; color: var(--navy); transition: color .3s; }
+  .pc .fix { display: none; margin-top: 8px; font: 900 12px Nunito; color: var(--green); }
+  .pc.solved { background: #ecfdf3; } .pc.solved .tag { background: var(--green); }
+  .pc.solved p { color: #6b8f7a; text-decoration: line-through; text-decoration-thickness: 2px; } .pc.solved .fix { display: block; }
+  .pc.wide { grid-column: span 2; min-height: 96px; }
+  .board.dim { opacity: .25; filter: blur(1.5px); }
+  .why { position: absolute; left: 40px; right: 40px; top: 300px; text-align: center; color: #fff; opacity: 0; transform: scale(.8); transition: all .45s cubic-bezier(.3,1.4,.6,1); }
+  .why.show { opacity: 1; transform: scale(1); }
+  .why .q { font: 800 96px/1 'Baloo 2'; color: #fde047; }
+  .why .a { margin-top: 16px; font: 800 38px/1.1 'Baloo 2'; opacity: 0; transition: opacity .5s; }
+  .why .a em { font-style: normal; color: var(--blue3); }
+  .why .a.show { opacity: 1; }
+  .why .lives { display: flex; justify-content: center; gap: 12px; margin-top: 26px; }
+  .why .lives div { background: rgba(255,255,255,.1); border: 1.5px solid rgba(255,255,255,.25); border-radius: 14px; padding: 12px 12px; font: 800 14px Nunito; width: 128px;
+    opacity: 0; transform: translateY(12px); transition: all .4s; }
+  .why .lives div span { display: block; font-size: 30px; margin-bottom: 4px; }
+  .why .lives div.show { opacity: 1; transform: none; }
+  .root { position: absolute; left: 60px; right: 60px; top: 158px; background: var(--blue); color: #fff; border-radius: 16px; padding: 12px 16px; text-align: center;
+    font: 800 22px 'Baloo 2'; box-shadow: 0 10px 24px rgba(43,108,224,.45); opacity: 0; transition: opacity .4s; }
+  .root small { display: block; font: 900 10px Nunito; letter-spacing: 2px; color: var(--blue3); }
+  .root.show { opacity: 1; }
+  #wall.chain .board { top: 246px; gap: 12px 12px; } #wall.chain .pc { min-height: 104px; padding: 11px 12px; } #wall.chain .pc p { font-size: 16px; margin-top: 7px; }
+  #wall.chain .pc.wide { min-height: 84px; }
+
+  /* Ideas: chain strip + phone */
+  #ideas { background: radial-gradient(120% 70% at 50% 20%, #2f4a80 0%, #1e2a44 60%, #141c2f 100%); }
+  .strip { position: absolute; left: 18px; right: 18px; top: 146px; display: flex; justify-content: space-between; align-items: flex-start; }
+  .strip::before { content: ""; position: absolute; left: 22px; right: 22px; top: 17px; height: 3px; background: rgba(157,192,247,.25); }
+  .nd { position: relative; width: 62px; text-align: center; color: rgba(255,255,255,.45); font: 800 11px Nunito; transition: color .3s; }
+  .nd i { display: grid; place-items: center; margin: 0 auto 4px; width: 36px; height: 36px; border-radius: 50%; background: #2a3a5e; border: 2px solid rgba(157,192,247,.35);
+    font: 800 17px 'Baloo 2'; font-style: normal; color: rgba(255,255,255,.6); transition: all .3s; }
+  .nd.done i { background: var(--blue); border-color: var(--blue); color: #fff; }
+  .nd.on i { background: #fde047; border-color: #fde047; color: var(--navy); transform: scale(1.18); box-shadow: 0 0 0 6px rgba(253,224,71,.2); }
+  .nd.on, .nd.done { color: #fff; }
+
+  .phone { position: absolute; left: 50%; top: 212px; width: 372px; height: 668px; margin-left: -186px; background: #0b0f19; border-radius: 42px; padding: 11px;
+    box-shadow: 0 30px 60px rgba(0,0,0,.5); }
+  .screen { position: relative; width: 100%; height: 100%; border-radius: 32px; overflow: hidden; background: var(--paper); }
+  .view { position: absolute; inset: 0; transition: transform .4s ease, opacity .4s; background: var(--paper); overflow: hidden; }
+  .view.off { transform: translateX(100%); opacity: 0; }
+  .bar { background: var(--navy); color: #fff; padding: 30px 16px 12px; display: flex; align-items: center; justify-content: space-between; }
+  .bar h1 { font: 800 19px 'Baloo 2'; display: flex; align-items: center; gap: 8px; }
+  .bar h1 small { display: block; font: 700 10px Nunito; color: var(--blue3); letter-spacing: 1px; }
+  .demo { font: 900 9px Nunito; letter-spacing: 1.5px; background: #fde047; color: var(--navy); border-radius: 99px; padding: 3px 7px; }
+  .ttl { padding: 14px 16px 4px; font: 600 24px/1.1 Newsreader, serif; color: var(--navy); }
+  .ttl small { display: block; font: 800 10px Nunito; letter-spacing: 1.5px; color: var(--muted); text-transform: uppercase; margin-bottom: 3px; }
+  .card { background: #fff; border-radius: 16px; margin: 10px 12px 0; padding: 12px 14px; box-shadow: 0 4px 14px rgba(30,42,68,.07); }
+  .fl { font: 800 10px Nunito; letter-spacing: 1px; color: var(--muted); text-transform: uppercase; }
+  .fv { font: 600 17px Newsreader, serif; color: var(--navy); min-height: 22px; margin: 2px 0 8px; border-bottom: 1.5px solid #e3e9f3; padding-bottom: 5px; }
+  .fv:last-child { margin-bottom: 0; }
+  .sizes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; margin: 10px 12px 0; }
+  .sz { background: #fff; border: 2px solid transparent; border-radius: 12px; padding: 8px 2px; text-align: center; font: 800 12px Nunito; color: var(--navy); box-shadow: 0 4px 12px rgba(30,42,68,.07); transition: all .2s; }
+  .sz span { display: block; font-size: 22px; }
+  .sz.sel { border-color: var(--blue); background: #eef4ff; }
+  .btn { display: block; margin: 12px 12px 0; background: var(--blue); color: #fff; text-align: center; border-radius: 14px; padding: 12px; font: 900 15px Nunito; transition: transform .1s; }
+  .press { transform: scale(.94); }
+  .label { margin: 12px 12px 0; background: #fff; border: 2px dashed var(--navy); border-radius: 14px; padding: 12px; display: grid; grid-template-columns: 84px 1fr; gap: 12px; align-items: center;
+    opacity: 0; transform: translateY(20px) scale(.9); transition: all .45s cubic-bezier(.3,1.5,.6,1); }
+  .label.show { opacity: 1; transform: none; }
+  .qr { width: 84px; height: 84px; display: grid; grid-template-columns: repeat(9, 1fr); gap: 1px; padding: 4px; background: #fff; border: 1px solid #dbe3f0; border-radius: 6px; }
+  .qr div { background: var(--navy); border-radius: 1px; } .qr div.w { background: transparent; }
+  .label .code { font: 800 30px/1 'Baloo 2'; color: var(--navy); letter-spacing: 1px; } .label small { display: block; font: 700 11px Nunito; color: var(--muted); margin-top: 4px; }
+  .rowp { display: flex; justify-content: space-between; align-items: center; padding: 10px 2px; border-bottom: 1px solid #edf1f8; font: 700 15px Nunito; color: var(--navy); transition: background .3s; }
+  .rowp:last-child { border-bottom: 0; }
+  .rowp b { font: 900 16px Nunito; }
+  .rowp.hl { background: #eef4ff; border-radius: 10px; padding: 10px 8px; margin: 0 -6px; }
+  .big-price { text-align: center; padding: 14px 12px 6px; opacity: 0; transition: opacity .4s; }
+  .big-price.show { opacity: 1; }
+  .big-price small { font: 800 11px Nunito; letter-spacing: 1px; color: var(--muted); text-transform: uppercase; }
+  .big-price b { display: block; font: 800 48px/1 'Baloo 2'; color: var(--blue); }
+  .big-price span { font: 700 12px Nunito; color: var(--green); }
+  .bal { margin: 10px 12px 0; background: #fff; border-radius: 16px; padding: 14px; box-shadow: 0 4px 14px rgba(30,42,68,.07); }
+  .bal .track { height: 12px; background: #e3e9f3; border-radius: 99px; overflow: hidden; margin: 8px 0 6px; }
+  .bal .track i { display: block; height: 100%; width: 42%; background: var(--green); border-radius: 99px; transition: width .8s ease; }
+  .bal .nums { display: flex; justify-content: space-between; font: 800 13px Nunito; color: var(--muted); }
+  .bal .left { font: 800 30px 'Baloo 2'; color: var(--amber); transition: color .3s; }
+  .pay { display: flex; justify-content: space-between; align-items: center; background: #fff; border-radius: 14px; margin: 8px 12px 0; padding: 10px 14px; font: 700 14px Nunito;
+    box-shadow: 0 4px 12px rgba(30,42,68,.06); }
+  .pay b { font: 900 15px Nunito; color: var(--green); } .pay small { display: block; font: 700 11px Nunito; color: var(--muted); }
+  .pay.new { opacity: 0; transform: translateY(10px); transition: all .4s; } .pay.new.show { opacity: 1; transform: none; background: #ecfdf3; }
+  .chip { display: inline-block; margin: 10px 12px 0; background: #fef3c7; color: #92400e; border-radius: 10px; padding: 8px 12px; font: 800 12px Nunito; opacity: 0; transition: opacity .4s; }
+  .chip.show { opacity: 1; }
+  .doc { background: #fff; border-radius: 16px; margin: 10px 12px 0; padding: 10px 12px; box-shadow: 0 4px 14px rgba(30,42,68,.07); opacity: 0; transform: translateY(14px); transition: all .45s; }
+  .doc.show { opacity: 1; transform: none; }
+  .doc h3 { font: 800 15px 'Baloo 2'; color: var(--navy); display: flex; justify-content: space-between; align-items: center; }
+  .auto { font: 900 9px Nunito; letter-spacing: 1px; color: var(--green); background: #dcfce7; border-radius: 99px; padding: 3px 7px; }
+  .doc table { width: 100%; border-collapse: collapse; margin-top: 4px; font: 700 12px Nunito; color: var(--navy); }
+  .doc td { padding: 5px 2px; border-bottom: 1px solid #edf1f8; } .doc tr:last-child td { border-bottom: 0; } .doc td.r { text-align: right; color: var(--muted); }
+  .cam { position: absolute; inset: 0; background: #10151f; }
+  .cam .vf { position: absolute; left: 50%; top: 150px; width: 220px; height: 220px; margin-left: -110px; border-radius: 18px; background: #f3efe6;
+    display: grid; place-items: center; overflow: hidden; }
+  .cam .vf::after { content: ""; position: absolute; inset: 0; border: 3px solid #fde047; border-radius: 18px; }
+  .cam .vf .qr { width: 130px; height: 130px; }
+  .cam .scanl { position: absolute; left: 8px; right: 8px; height: 3px; background: #22c55e; box-shadow: 0 0 12px #22c55e; top: 10px; animation: scan 1.3s ease-in-out infinite alternate; }
+  @keyframes scan { to { top: 205px; } }
+  .cam .hd { position: absolute; left: 0; right: 0; top: 40px; text-align: center; color: #fff; font: 800 18px 'Baloo 2'; }
+  .cam .hd small { display: block; font: 700 12px Nunito; color: var(--blue3); }
+  .cam .res { position: absolute; left: 16px; right: 16px; top: 400px; background: #fff; border-radius: 16px; padding: 14px; opacity: 0; transform: translateY(16px); transition: all .4s; }
+  .cam .res.show { opacity: 1; transform: none; }
+  .cam .res b { font: 800 20px 'Baloo 2'; color: var(--green); } .cam .res p { font: 700 13px Nunito; color: var(--navy); margin-top: 2px; }
+  .cam .cnt { margin-top: 10px; font: 800 12px Nunito; color: var(--muted); }
+  .cam .cnt .track { height: 10px; background: #e3e9f3; border-radius: 99px; overflow: hidden; margin-top: 5px; } .cam .cnt .track i { display: block; height: 100%; width: 96.8%; background: var(--blue); transition: width .6s; }
+  .tl { margin: 10px 12px 0; background: #fff; border-radius: 16px; padding: 12px 14px; box-shadow: 0 4px 14px rgba(30,42,68,.07); }
+  .st { display: grid; grid-template-columns: 30px 1fr; gap: 10px; align-items: center; padding: 7px 0; opacity: .35; transition: opacity .3s; }
+  .st.done { opacity: 1; }
+  .st i { width: 30px; height: 30px; border-radius: 50%; background: #e3e9f3; display: grid; place-items: center; font: 900 14px Nunito; font-style: normal; color: #fff; transition: background .3s; }
+  .st.done i { background: var(--green); }
+  .st b { font: 800 15px Nunito; color: var(--navy); } .st small { display: block; font: 700 11px Nunito; color: var(--muted); }
+  .sms { margin: 12px 14px 0; background: #e8f0fe; border-radius: 16px 16px 16px 4px; padding: 10px 12px; font: 700 13px/1.35 Nunito; color: var(--navy); opacity: 0; transform: scale(.85); transform-origin: left bottom; transition: all .35s cubic-bezier(.3,1.5,.6,1); }
+  .sms.show { opacity: 1; transform: none; }
+  .sms small { display: block; font: 900 9px Nunito; letter-spacing: 1px; color: var(--blue); margin-bottom: 3px; }
+  .pin { display: flex; justify-content: center; gap: 10px; margin: 14px 0 4px; }
+  .pin div { width: 46px; height: 56px; border-radius: 12px; background: #fff; border: 2px solid #dbe3f0; display: grid; place-items: center; font: 800 26px 'Baloo 2'; color: var(--navy); transition: border-color .2s; }
+  .pin div.f { border-color: var(--blue); }
+  .ok { margin: 12px 12px 0; background: var(--green); color: #fff; border-radius: 16px; padding: 14px; text-align: center; font: 800 20px 'Baloo 2'; opacity: 0; transform: scale(.85); transition: all .4s cubic-bezier(.3,1.5,.6,1); }
+  .ok.show { opacity: 1; transform: none; }
+  .ok small { display: block; font: 700 12px Nunito; opacity: .9; }
+  .paid0 { display: flex; justify-content: space-between; align-items: center; }
+  .paid0 b { font: 800 22px 'Baloo 2'; color: var(--green); }
+
+  /* Reflect, next, CTA */
+  #reflect, #next { display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; gap: 22px; padding: 40px 46px; color: #fff; }
+  .rq { font: 600 38px/1.2 Newsreader, serif; }
+  .rq em { color: #fde047; }
+  .rs { font: 800 22px/1.35 Nunito; color: var(--blue3); opacity: 0; transition: opacity .6s; }
+  .rs.show { opacity: 1; }
+  #next .pill { font: 900 14px Nunito; letter-spacing: 3px; color: var(--navy); background: #fde047; border-radius: 99px; padding: 6px 14px; }
+  #next .nt { font: 800 52px/1.02 'Baloo 2'; }
+  #next .nt em { font-style: normal; color: var(--blue3); }
+  #next .ns { font: italic 500 24px/1.35 Newsreader, serif; opacity: .9; }
+  #cta { display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; padding: 40px 50px; gap: 20px; color: #fff;
+    background: linear-gradient(160deg, #2b6ce0 0%, #1e2a44 80%); }
+  #cta .q { font: 800 44px/1.05 'Baloo 2'; }
+  #cta .q em { font-style: normal; color: #fde047; }
+  #cta .lg { display: flex; align-items: center; gap: 14px; background: #fff; padding: 14px 22px 14px 16px; border-radius: 20px; box-shadow: 0 12px 30px rgba(0,0,0,.3); text-align: left; }
+  #cta .lg b { display: block; font: 800 30px/1 'Baloo 2'; color: #1e2a44; } #cta .lg b span { color: #2b6ce0; }
+  #cta .lg small { display: block; font: 600 14px Nunito; color: #4a5878; margin-top: 4px; }
+  #cta .sub { font: 700 21px/1.4 Nunito; opacity: .92; }
+  #cta .btn2 { background: #fff; color: #1e2a44; font: 900 21px Nunito; padding: 14px 24px; border-radius: 99px; animation: pulse 1.2s infinite; }
+  @keyframes pulse { 50% { transform: scale(1.06); } }
+  #cta .fine { font: 600 13px Nunito; opacity: .6; }
+
+  #finger { position: absolute; z-index: 60; width: 44px; height: 44px; border-radius: 50%; background: rgba(255,255,255,.45); border: 3px solid #fff;
+    box-shadow: 0 4px 14px rgba(0,0,0,.35); transform: translate(-50%, -50%) scale(1); transition: left .5s ease, top .5s ease, transform .12s, opacity .3s; opacity: 0; left: 400px; top: 800px; }
+  #finger.down { transform: translate(-50%, -50%) scale(.75); background: rgba(255,255,255,.8); }
+</style>
+</head>
+<body>
+<div id="root">
+
+<section id="hook" class="scene navybg on">
+  <div class="logo"><svg viewBox="0 0 100 100" width="52" height="52" aria-hidden="true"><rect x="31" y="8" width="38" height="38" rx="10" fill="#9DC0F7"/><rect x="10" y="52" width="38" height="38" rx="10" fill="#2B6CE0"/><rect x="52" y="52" width="38" height="38" rx="10" fill="#5A92EE"/></svg><div><b>RMR <span>Dev Works</span></b><small>Where ideas take shape</small></div></div>
+  <div class="kick">HOW WE BUILD · PART 1</div>
+  <div class="big">Before the code,<br><em>the thinking.</em></div>
+  <div class="box">📦</div>
+  <div class="sub">A shipping app,<br>one problem at a time</div>
+</section>
+
+<section id="journey" class="scene">
+  <div class="path">
+    <div class="stop" style="top:0"><i>🏠</i><div><b>The customer's door</b><small>Booked and packed</small></div></div>
+    <div class="stop" style="top:105px"><i>🚐</i><div><b>Pickup</b><small>Collected by the driver</small></div></div>
+    <div class="stop" style="top:210px"><i>🏬</i><div><b>The warehouse</b><small>Weighed, paid, stored</small></div></div>
+    <div class="stop" style="top:315px"><i>🚢</i><div><b>The container</b><small>Loaded and shipped</small></div></div>
+    <div class="stop" style="top:420px"><i>⚓</i><div><b>Arrival</b><small>Landed at the other end</small></div></div>
+    <div class="stop" style="top:525px"><i>🤝</i><div><b>Collected</b><small>By the person it's for</small></div></div>
+  </div>
+  <div id="mover" style="top:208px">📦</div>
+</section>
+
+<section id="wall" class="scene">
+  <div class="root" id="root-card"><small>THE ROOT IDEA</small>Every box gets its own code</div>
+  <div class="board" id="board">
+    <div class="pc" style="--r:-1.5deg" id="p1"><span class="tag">PROBLEM</span><span class="e">📞</span><p>"Where's my box?" calls all day</p><div class="fix">✓ Solved by idea 6</div></div>
+    <div class="pc" style="--r:1.2deg" id="p2"><span class="tag">PROBLEM</span><span class="e">🏷️</span><p>The price argued for every size</p><div class="fix">✓ Solved by idea 2</div></div>
+    <div class="pc" style="--r:1deg" id="p3"><span class="tag">PROBLEM</span><span class="e">💸</span><p>Part payments: who still owes what?</p><div class="fix">✓ Solved by idea 3</div></div>
+    <div class="pc" style="--r:-1deg" id="p4"><span class="tag">PROBLEM</span><span class="e">📝</span><p>Item lists written out by hand</p><div class="fix">✓ Solved by idea 4</div></div>
+    <div class="pc" style="--r:-1.2deg" id="p5"><span class="tag">PROBLEM</span><span class="e">🚐</span><p>Pickups all over town, on scraps of paper</p><div class="fix">✓ Solved by idea 4</div></div>
+    <div class="pc" style="--r:1.4deg" id="p6"><span class="tag">PROBLEM</span><span class="e">📦</span><p>Which box is in which container?</p><div class="fix">✓ Solved by idea 5</div></div>
+    <div class="pc wide" style="--r:-.6deg" id="p7"><span class="tag">PROBLEM</span><span class="e">🤝</span><p>No proof of who collected the box, or if it was paid for</p><div class="fix">✓ Solved by idea 7</div></div>
+  </div>
+  <div class="why" id="why">
+    <div class="q">Why?</div>
+    <div class="a" id="why-a">The box has<br><em>no identity.</em></div>
+    <div class="lives"><div id="l1"><span>📓</span>In a notebook</div><div id="l2"><span>💬</span>In a message</div><div id="l3"><span>🧠</span>In someone's memory</div></div>
+  </div>
+</section>
+
+<section id="ideas" class="scene">
+  <div class="strip">
+    <div class="nd" id="n1"><i>1</i>Code</div><div class="nd" id="n2"><i>2</i>Price</div><div class="nd" id="n3"><i>3</i>Pay</div><div class="nd" id="n4"><i>4</i>Lists</div>
+    <div class="nd" id="n5"><i>5</i>Load</div><div class="nd" id="n6"><i>6</i>Track</div><div class="nd" id="n7"><i>7</i>Hand over</div>
+  </div>
+  <div class="phone"><div class="screen">
+
+    <div class="view" id="v-book">
+      <div class="bar"><h1>🚢 <span>Bridgeway Shipping<small>STAFF</small></span></h1><span class="demo">DEMO</span></div>
+      <div class="ttl"><small>New booking</small>Book a box</div>
+      <div class="card">
+        <div class="fl">Sender</div><div class="fv" id="f-s"></div>
+        <div class="fl">Receiver</div><div class="fv" id="f-r"></div>
+        <div class="fl">What's inside</div><div class="fv" id="f-i"></div>
+      </div>
+      <div class="sizes"><div class="sz" id="sz-s"><span>📦</span>Small</div><div class="sz" id="sz-m"><span>📦</span>Medium</div><div class="sz" id="sz-l"><span>📦</span>Large</div><div class="sz" id="sz-b"><span>🛢️</span>Barrel</div></div>
+      <div class="label" id="label"><div class="qr" id="qr1"></div><div><div class="code">BW-2417</div><small>Grace M. → Daniel O.<br>Large box · Saturday pickup</small></div></div>
+    </div>
+
+    <div class="view off" id="v-price">
+      <div class="bar"><h1>🚢 <span>Bridgeway Shipping<small>STAFF</small></span></h1><span class="demo">DEMO</span></div>
+      <div class="ttl"><small>Your price list</small>Prices by size</div>
+      <div class="card">
+        <div class="rowp"><span>📦 Small box</span><b>45</b></div>
+        <div class="rowp"><span>📦 Medium box</span><b>70</b></div>
+        <div class="rowp" id="pr-l"><span>📦 Large box</span><b>95</b></div>
+        <div class="rowp"><span>🛢️ Barrel</span><b>120</b></div>
+      </div>
+      <div class="big-price" id="bp"><small>BW-2417 · Large box</small><b>95</b><span>✓ Set by your price list, the same for everyone</span></div>
+    </div>
+
+    <div class="view off" id="v-pay">
+      <div class="bar"><h1>🚢 <span>Bridgeway Shipping<small>STAFF</small></span></h1><span class="demo">DEMO</span></div>
+      <div class="ttl"><small>BW-2417 · Grace M.</small>Payments</div>
+      <div class="bal"><div class="fl">Balance left</div><div class="left" id="bal-left">55</div><div class="track"><i id="bal-bar"></i></div><div class="nums"><span id="bal-paid">Paid 40</span><span>Price 95</span></div></div>
+      <div class="pay"><span>🏦 Bank transfer<small>2 March</small></span><b>40</b></div>
+      <div class="pay new" id="pay2"><span>💵 Cash at the office<small>9 March · just now</small></span><b>30</b></div>
+      <div class="chip" id="remind">⏰ Reminder for the last 25 goes out on Friday, on its own</div>
+    </div>
+
+    <div class="view off" id="v-lists">
+      <div class="bar"><h1>🚢 <span>Bridgeway Shipping<small>STAFF</small></span></h1><span class="demo">DEMO</span></div>
+      <div class="ttl"><small>Made from the bookings</small>Lists, done for you</div>
+      <div class="doc" id="doc1"><h3>Packing list · Container C-07 <span class="auto">AUTO</span></h3>
+        <table><tr><td>BW-2417</td><td>Rice ×2, clothes, shoes, cooking oil</td></tr><tr><td>BW-2418</td><td>Books, kitchen set</td></tr><tr><td>BW-2421</td><td>Fridge (boxed)</td></tr><tr><td colspan="2" class="r">+ 211 more boxes</td></tr></table></div>
+      <div class="doc" id="doc2"><h3>Driver's pickups · Saturday <span class="auto">AUTO</span></h3>
+        <table><tr><td>09:00</td><td>Grace M.</td><td class="r">12 Elm Road</td></tr><tr><td>09:40</td><td>Peter A.</td><td class="r">3 Mill Lane</td></tr><tr><td>10:30</td><td>Ruth K.</td><td class="r">48 Park View</td></tr></table></div>
+    </div>
+
+    <div class="view off" id="v-scan">
+      <div class="cam">
+        <div class="hd">Loading Container C-07<small>Point the camera at a box label</small></div>
+        <div class="vf"><div class="qr" id="qr2"></div><div class="scanl"></div></div>
+        <div class="res" id="scan-res"><b>✓ BW-2417 loaded</b><p>Large box · Grace M. → Daniel O. · into C-07</p>
+          <div class="cnt"><span id="cnt">Loaded 214 of 214 boxes</span><div class="track"><i id="cnt-bar"></i></div></div></div>
+      </div>
+    </div>
+
+    <div class="view off" id="v-track">
+      <div class="bar" style="background:var(--blue)"><h1>📦 <span>Track your box<small>FOR CUSTOMERS</small></span></h1><span class="demo">DEMO</span></div>
+      <div class="ttl"><small>Bridgeway Shipping</small>Box BW-2417</div>
+      <div class="tl">
+        <div class="st done" id="t1"><i>✓</i><div><b>Booked</b><small>2 March</small></div></div>
+        <div class="st done" id="t2"><i>✓</i><div><b>Collected</b><small>Saturday, 09:04</small></div></div>
+        <div class="st" id="t3"><i>✓</i><div><b>Loaded</b><small>Container C-07</small></div></div>
+        <div class="st" id="t4"><i>✓</i><div><b>Shipped</b><small>On its way</small></div></div>
+        <div class="st" id="t5"><i>✓</i><div><b>Arrived</b><small>Ready to collect</small></div></div>
+      </div>
+      <div class="sms" id="sms"><small>MESSAGE · BRIDGEWAY SHIPPING</small>📦 Good news, Grace! Box BW-2417 has arrived and is ready to collect.</div>
+    </div>
+
+    <div class="view off" id="v-release">
+      <div class="bar"><h1>🚢 <span>Bridgeway Shipping<small>ARRIVALS</small></span></h1><span class="demo">DEMO</span></div>
+      <div class="ttl"><small>Hand over</small>Box BW-2417</div>
+      <div class="card paid0"><span class="fl">Balance</span><b>0 ✓ Paid in full</b></div>
+      <div class="card"><div class="fl" style="text-align:center">Daniel O.'s collection code</div>
+        <div class="pin"><div id="d1"></div><div id="d2"></div><div id="d3"></div><div id="d4"></div></div></div>
+      <div class="ok" id="ok">✓ Handed to Daniel O.<small>14:32 · code matched · saved on the box</small></div>
+    </div>
+
+  </div></div>
+</section>
+
+<section id="reflect" class="scene navybg">
+  <div class="rq">Not an app full of buttons.<br><em>Your business,</em><br>thought through.</div>
+  <div class="rs" id="rs">Start to finish.<br>Problem by problem.</div>
+</section>
+
+<section id="next" class="scene navybg">
+  <div class="pill">NEXT · PART 2</div>
+  <div class="nt">Putting it<br><em>to work</em></div>
+  <div class="ns">How a shipping business brings this into the way it already works</div>
+</section>
+
+<section id="cta" class="scene">
+  <div class="q">Want <em>your</em> business thought through like this?</div>
+  <div class="lg"><svg viewBox="0 0 100 100" width="64" height="64" aria-hidden="true"><rect x="31" y="8" width="38" height="38" rx="10" fill="#9DC0F7"/><rect x="10" y="52" width="38" height="38" rx="10" fill="#2B6CE0"/><rect x="52" y="52" width="38" height="38" rx="10" fill="#5A92EE"/></svg><div><b>RMR <span>Dev Works</span></b><small>Where ideas take shape</small></div></div>
+  <div class="sub">Apps &amp; websites, built around how you work</div>
+  <div class="btn2">Message me · email in bio</div>
+  <div class="fine">Demo app with made-up data</div>
+</section>
+
+<div id="cap"></div>
+<div id="finger"></div>
+<div id="mk" style="position:absolute;right:0;bottom:0;width:4px;height:4px;background:#000;z-index:99"></div>
+</div>
+<script>
+  const $ = (s) => document.querySelector(s);
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  window.scene = (id) => { document.querySelectorAll(".scene").forEach((s) => s.classList.toggle("on", s.id === id)); };
+  window.caption = (html) => { $("#cap").innerHTML = html ? `<span>${html}</span>` : ""; };
+  window.view = (id) => { document.querySelectorAll(".view").forEach((v) => v.classList.toggle("off", v.id !== id)); };
+  window.tap = async (sel) => {
+    const el = $(sel), f = $("#finger"), r = el.getBoundingClientRect();
+    f.style.opacity = 1; f.style.left = `${(r.left + r.width / 2) / 2}px`; f.style.top = `${(r.top + r.height / 2) / 2}px`;
+    await sleep(550); f.classList.add("down"); el.classList.add("press");
+    await sleep(160); f.classList.remove("down"); el.classList.remove("press");
+  };
+  window.mark = (c) => { $("#mk").style.background = c; };
+  window.hideFinger = () => { $("#finger").style.opacity = 0; };
+  window.typeIn = async (sel, text, ms = 40) => { const n = $(sel); n.textContent = ""; for (const c of text) { n.textContent += c; await sleep(ms); } };
+
+  // A made-up QR-style pattern (decoration only)
+  const qrPattern = (el) => { let s = 7; for (let i = 0; i < 81; i++) { s = (s * 9301 + 49297) % 233280; const d = document.createElement("div");
+    const r = Math.floor(i / 9), c = i % 9, corner = (r < 3 && c < 3) || (r < 3 && c > 5) || (r > 5 && c < 3);
+    if (corner ? !((r === 1 || r === 7) && (c === 1 || c === 7)) : s / 233280 > .45) {} else d.className = "w"; el.appendChild(d); } };
+  qrPattern($("#qr1")); qrPattern($("#qr2"));
+
+  window.journey = async (gap) => { const stops = [...document.querySelectorAll(".stop")]; const m = $("#mover");
+    for (let i = 0; i < stops.length; i++) { stops[i].classList.add("on"); m.style.top = `${208 + i * 105}px`; await sleep(gap); } };
+  window.problems = async (gap) => { for (const p of document.querySelectorAll(".pc")) { p.classList.add("show"); await sleep(gap); } };
+  window.why = async () => { $("#board").classList.add("dim"); $("#why").classList.add("show"); await sleep(1400); $("#why-a").classList.add("show");
+    for (const id of ["#l1", "#l2", "#l3"]) { await sleep(700); $(id).classList.add("show"); } };
+  window.node = (n) => { for (let i = 1; i <= 7; i++) { const e = $(`#n${i}`); e.classList.toggle("on", i === n); e.classList.toggle("done", i < n); } };
+  window.size = (id) => { document.querySelectorAll(".sz").forEach((s) => s.classList.toggle("sel", s.id === id)); };
+  window.showLabel = () => $("#label").classList.add("show");
+  window.price = () => { $("#pr-l").classList.add("hl"); setTimeout(() => $("#bp").classList.add("show"), 500); };
+  window.payCash = async () => { $("#pay2").classList.add("show"); await sleep(300); $("#bal-bar").style.width = "73.7%"; $("#bal-left").textContent = "25"; $("#bal-paid").textContent = "Paid 70";
+    await sleep(900); $("#remind").classList.add("show"); };
+  window.lists = async () => { $("#doc1").classList.add("show"); await sleep(1100); $("#doc2").classList.add("show"); };
+  window.scanned = () => { $("#scan-res").classList.add("show"); };
+  window.track = async (gap) => { for (const id of ["#t3", "#t4", "#t5"]) { await sleep(gap); $(id).classList.add("done"); } await sleep(500); $("#sms").classList.add("show"); };
+  window.pin = async () => { const d = ["4", "8", "1", "9"]; for (let i = 0; i < 4; i++) { const e = $(`#d${i + 1}`); e.textContent = d[i]; e.classList.add("f"); await sleep(260); } await sleep(300); $("#ok").classList.add("show"); };
+  window.chainView = () => { $("#wall").classList.add("chain"); $("#board").classList.remove("dim"); $("#why").classList.remove("show"); $("#root-card").classList.add("show"); };
+  window.solve = async (gap) => { for (const id of ["#p2", "#p3", "#p4", "#p5", "#p6", "#p1", "#p7"]) { $(id).classList.add("solved"); await sleep(gap); } };
+  window.reflectLine = () => $("#rs").classList.add("show");
+</script>
+</body>
+</html>

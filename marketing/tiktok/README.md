@@ -68,6 +68,9 @@ The segment start times are printed when a video is built (`make.sh`). Short cli
 them between the full videos.
 
 ## Video plan
+- ✅ Shipping series part 1, how we think before we build (`videos/09-shipping-thinking`): about 2½ minutes; follow one box, the wall of problems, the root idea, seven ideas in a chain
+- Shipping series part 2: putting it to work in the business
+- Shipping series part 3: payment plans
 - ✅ Café / coffee shop, full version (`videos/08-cafe-full`): about 2¼ minutes, polished style; order ahead, milk and extras, bar screen, busy mode, digital stamp card
 - ✅ Barber / salon, full version (`videos/07-barber-full`): about 2 minutes, polished style; booking page, slots, reminders, no-shows
 - ✅ Food business, full version (`videos/06-food-full`): about 2 minutes, polished style; replaces the short `04-food`

@@ -1,0 +1,17 @@
+[
+ {"id": "hook", "text": "Before we write a single line of code, we do the thinking. Here's how that thinking turned into an app for a shipping business.", "cap": "How we <mark>think</mark> before we build"},
+ {"id": "journey", "text": "A shipping business sends people's boxes and barrels overseas. So we followed one box, from the customer's door to the person who collects it at the other end.", "cap": "Follow <mark>one box</mark>, door to door"},
+ {"id": "wall", "text": "And we wrote down everything that goes wrong. Phones ringing all day: where's my box? The price argued over for every size. Part payments, and nobody sure who still owes what. Item lists written out by hand. Pickups all over town, on scraps of paper. Which box is in which container? And at the other end, no proof of who collected it.", "cap": "Every problem, <mark>on the wall</mark>"},
+ {"id": "why", "text": "Then, for each problem, we asked one question. Why does it happen? And nearly every answer was the same. The box has no identity. It lives in a notebook, a message, and someone's memory.", "cap": "Why? <mark>The box has no identity</mark>"},
+ {"id": "i1", "text": "So the first idea: give every box an identity, the moment it's booked. Sender, receiver, what's inside, and the size. And a label with its own code.", "cap": "Idea 1: every box gets <mark>a code</mark>"},
+ {"id": "i2", "text": "If we know the size, why not set the price right there? It comes from your own price list, the same for everyone. Nothing to argue about.", "cap": "Idea 2: <mark>the price list</mark> decides"},
+ {"id": "i3", "text": "Now the box has a price, so every payment can be recorded against it. A transfer, then some cash. The balance is always right there, and the reminder for the rest goes out on its own.", "cap": "Idea 3: payments <mark>on the box</mark>"},
+ {"id": "i4", "text": "Everything was typed in once, at booking. So why write it again? The packing list for the container, and the driver's pickup list, build themselves.", "cap": "Idea 4: the lists <mark>write themselves</mark>"},
+ {"id": "i5", "text": "When you load the container, scan each label. Now you know exactly which box is in which container.", "cap": "Idea 5: <mark>scan</mark> it into the container"},
+ {"id": "i6", "text": "And every scan is also an update. Collected. Loaded. Shipped. Arrived. The customer gets a message at each step, and a link to check any time. That's the end of, where's my box?", "cap": "Idea 6: every scan <mark>tells the customer</mark>"},
+ {"id": "i7", "text": "At the other end, the box is only handed over when the balance is paid, and the receiver gives their code. Proof of who collected it, and when.", "cap": "Idea 7: <mark>proof</mark> at hand over"},
+ {"id": "chain", "text": "Notice what happened. We didn't just pile up features. We found the root of the problem, and each answer led to the next, until every problem on the wall was crossed out.", "cap": "Each idea <mark>led to the next</mark>"},
+ {"id": "reflect", "text": "That's how we build. Not an app full of buttons, but your business, thought through from start to finish.", "cap": ""},
+ {"id": "next", "text": "In part two: how a shipping business brings this into the way it already works.", "cap": ""},
+ {"id": "cta", "text": "If you want your business thought through like this, I'm R M R Dev Works. Send me a message, or email me. It's in my bio.", "cap": ""}
+]
