@@ -1,0 +1,15 @@
+[
+ {"id": "hook", "text": "Part two. An app only helps if your business actually uses it. So here's how a shipping business brings it in, without stopping for a single day.", "cap": "Part 2: <mark>putting it to work</mark>"},
+ {"id": "map", "text": "Step one: we sit with you and map how you work today. Who takes the bookings, who collects the boxes, who loads the container, and who hands them over at the other end. The app follows your way of working, not the other way round.", "cap": "Step 1: <mark>map how you work</mark>"},
+ {"id": "import", "text": "Step two: your notebook comes with you. Every customer, every box on its way, and every balance still owed is put into the app once. So nothing is lost on day one.", "cap": "Step 2: <mark>bring the notebook in</mark>"},
+ {"id": "labels", "text": "Step three: a code on every box. Print a sheet of labels, or use a small label printer. New boxes get one at booking, and boxes already in the warehouse get one as they're loaded.", "cap": "Step 3: <mark>a code on every box</mark>"},
+ {"id": "phones", "text": "Step four: no new computers. The app runs on the phones your team already has. Everyone gets their own login, and only sees what their job needs.", "cap": "Step 4: <mark>the phones you already have</mark>"},
+ {"id": "train", "text": "Training takes about an hour. The driver learns pickups and scanning. The desk learns bookings and payments. Short, simple, done.", "cap": "About <mark>an hour</mark> of training"},
+ {"id": "side", "text": "Step five: for two weeks, keep the notebook going too. Run them side by side, and check they match at the end of each day. When they always match, the notebook can retire.", "cap": "Step 5: <mark>two weeks side by side</mark>"},
+ {"id": "customers", "text": "Step six: tell your customers. Their next booking comes with a tracking link, so they can check their box any time.", "cap": "Step 6: customers get <mark>a tracking link</mark>"},
+ {"id": "pay", "text": "And payments don't change for your customers. Cash, bank transfer, however they pay today. You just record each payment on the box, so the balance is always right.", "cap": "Payments: <mark>nothing changes</mark>"},
+ {"id": "grow", "text": "We stay with you after that. If something doesn't fit the way you work, we change it. The app grows with your business.", "cap": "It <mark>grows with you</mark>"},
+ {"id": "recap", "text": "So, in about a month: map how you work, bring the notebook in, label the boxes, train the team, run side by side, then switch your customers over. And your business never stops for a day.", "cap": "About <mark>a month</mark>, never stopping"},
+ {"id": "next", "text": "In part three: payment plans to help your business get started.", "cap": ""},
+ {"id": "cta", "text": "If you want an app brought into your business like this, I'm R M R Dev Works. Send me a message, or email me. It's in my bio.", "cap": ""}
+]
