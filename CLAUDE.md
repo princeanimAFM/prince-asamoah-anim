@@ -48,6 +48,13 @@ From `kace-collections/`: `npm test`, `npm run typecheck` and `npx next build` m
 It sells to consumers in the UK and Ghana, so the consumer-contract and privacy points in `COMPLIANCE.md`
 apply to every feature that takes orders, payments, accounts or emails.
 
+## Choir Studio checks
+
+From `choir-studio/` (a church choir web app: stems, loops, tempo and key, practice mode, no accounts): `npm test`,
+`npm run typecheck` and `npm run build` must all pass before a commit. Songs members add stay in their own browser
+(IndexedDB), so it holds no personal data. Adding logins, a shared library or any server changes that: update the privacy
+notice and ask first. Built-in songs must be out of copyright (tune and words).
+
 ## RMR Dev Works brand
 
 Use the same brand everywhere (RMR Hub, invoices, contracts, TikTok, the `apps/` link page):
