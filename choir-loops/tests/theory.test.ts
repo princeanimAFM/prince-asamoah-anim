@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import { LOOPS, eventsFor, loopById } from "../src/loops";
 import { METERS, meterOf, DRUM_PATTERNS, drumHits } from "../src/theory";
 import { barSeconds, nextBar, loopOffset, regridStart, clampBpm } from "../src/grid";
-import { stretchLoop } from "../src/stretch";
+import { stretchLoop, stretchDrums, findHits } from "../src/stretch";
 
 const steps = (id: string, kind: string) => { const p = DRUM_PATTERNS.find(x => x.id === id)!, m = meterOf(p.meter); return drumHits(p).hits.filter(h => h.kind === kind && h.start < m.beatsPerBar).map(h => Math.round(h.start * m.sub)); };
 
@@ -53,4 +53,20 @@ describe("time-stretch", () => {
     }
   });
   it("leaves a loop alone when the speed is unchanged", () => { const s = tone(10000); expect(stretchLoop([s], 10000, sr)[0]).toEqual(s); });
+});
+
+describe("drum time-stretch", () => {
+  const sr = 44100, every = 11025, n = 8, src = new Float32Array(every * n);
+  for (let k = 0; k < n; k++) for (let i = 0; i < 6000; i++) src[k * every + 2000 + i] = Math.sin(i * 0.19) * Math.exp(-i / 900) * 0.8;
+  it("finds every hit", () => { expect(findHits([src], sr).length).toBe(n); });
+  it("keeps hits on time and at full strength, slower and faster", () => {
+    for (const r of [1 / 0.7, 1 / 0.88, 1 / 1.1, 1 / 1.3]) {
+      const len = Math.round(src.length * r), out = stretchDrums([src], len, sr)[0]; expect(out.length).toBe(len);
+      for (let k = 0; k < n; k++) {
+        const at = Math.round((k * every + 2000) * r); let first = -1, peak = 0;
+        for (let i = at - 900; i < at + 900; i++) { const a = Math.abs(out[i]); peak = Math.max(peak, a); if (first < 0 && a > 0.3) first = i; }
+        expect(Math.abs(first - at)).toBeLessThan(sr * 0.003); expect(peak).toBeGreaterThan(0.7); expect(peak).toBeLessThan(0.9);
+      }
+    }
+  });
 });
