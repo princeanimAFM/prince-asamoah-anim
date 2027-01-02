@@ -1,5 +1,8 @@
 import { describe, it, expect } from "vitest";
 import { LOOPS, eventsFor, loopById } from "../src/loops";
+import { existsSync } from "node:fs";
+import { KIT } from "../src/kit";
+import { CREDITS } from "../src/credits";
 import { METERS, meterOf, DRUM_PATTERNS, drumHits } from "../src/theory";
 import { barSeconds, nextBar, loopOffset, regridStart, clampBpm } from "../src/grid";
 import { stretchLoop, stretchDrums, findHits } from "../src/stretch";
@@ -9,8 +12,9 @@ const steps = (id: string, kind: string) => { const p = DRUM_PATTERNS.find(x => 
 describe("library", () => {
   it("is percussion only, with unique ids", () => {
     expect(new Set(LOOPS.map(l => l.id)).size).toBe(LOOPS.length);
-    expect([...new Set(LOOPS.map(l => l.category))].sort()).toEqual(["Drum kit", "Extra", "Praise", "Worship"]);
+    expect([...new Set(LOOPS.map(l => l.category))].sort()).toEqual(["Extra", "Praise", "Worship"]);
     for (const l of LOOPS) expect(l.name, l.id).not.toMatch(/piano|organ|guitar|bass|strings|choir/i);
+    for (const k of Object.keys(KIT)) expect(k).not.toMatch(/kick|snare|hat|^hh|tom|crash|ride|cymbal/i); // the church has its own drummer
   });
   it("has praise, worship and extras for every feel", () => { for (const m of METERS) for (const c of ["Praise", "Worship", "Extra"]) expect(LOOPS.some(l => l.meter === m.id && l.category === c), `${m.label} ${c}`).toBe(true); });
   it("every groove has at least three sounds, so none is thin", () => { for (const p of DRUM_PATTERNS.filter(p => p.category !== "Extra")) expect(Object.keys(p.rows).length, p.id).toBeGreaterThanOrEqual(3); });
@@ -24,11 +28,17 @@ describe("library", () => {
   it("rows have the right number of steps per bar", () => {
     for (const d of DRUM_PATTERNS) for (const rows of Object.values(d.rows)) { expect([1, 2, 4]).toContain(rows!.length); for (const r of rows!) { expect(r.length, d.id).toBe(meterOf(d.meter).beatsPerBar * meterOf(d.meter).sub); expect(r).toMatch(/^[.oxX]+$/); } }
   });
-  it("recorded loops name a file in public/loops", () => { for (const r of LOOPS.filter(l => l.kind === "audio")) expect(r.file).toMatch(/^loops\/[a-z0-9-]+\.wav$/); });
+  it("sound files exist, and every one is credited", () => {
+    for (const f of ["sounds/percussion.flac", ...LOOPS.filter(l => l.kind === "audio").map(l => l.file!)]) expect(existsSync(`public/${f}`), f).toBe(true);
+    expect(CREDITS.length).toBe(1 + LOOPS.filter(l => l.kind === "audio").length); for (const c of CREDITS) { expect(c.url).toMatch(/^https:/); expect(c.licenceUrl).toMatch(/^https:\/\/creativecommons\.org\//); }
+  });
+  it("every sound has soft to loud recordings", () => { for (const [k, v] of Object.entries(KIT)) for (const g of v.layers) { expect(g.length, k).toBeGreaterThan(0); for (const [at, n] of g) { expect(at).toBeGreaterThanOrEqual(0); expect(n).toBeGreaterThan(1000); } } });
 });
-describe("rhythms taken from the recordings", () => {
-  it("praise loop: 3-3-4-2-4 clave bell at 141", () => { expect(steps("p-praise", "bell")).toEqual([0, 3, 6, 10, 12]); expect(loopById("p-praise")!.bpm).toBe(141); });
-  it("Ariaria: 2-2-3-2-3 bell at 124", () => { expect(steps("p-ariaria", "bell")).toEqual([0, 2, 4, 7, 9]); expect(loopById("p-ariaria")!.bpm).toBe(124); });
+describe("claps", () => { it("most praise loops have strong claps", () => { const praise = DRUM_PATTERNS.filter(p => p.category === "Praise"); expect(praise.filter(p => p.rows.clap?.some(r => r.includes("X"))).length).toBeGreaterThanOrEqual(praise.length - 1); }); });
+describe("traditional bell patterns", () => {
+  it("praise loop: 3-3-4-2-4 clave bell at 141", () => { expect(steps("p-praise", "bellh")).toEqual([0, 3, 6, 10, 12]); expect(loopById("p-praise")!.bpm).toBe(141); });
+  it("Ariaria: 2-2-3-2-3 bell at 124", () => { expect(steps("p-ariaria", "bellh")).toEqual([0, 2, 4, 7, 9]); expect(loopById("p-ariaria")!.bpm).toBe(124); });
+  it("woro: seven-stroke 12/8 bell at 148", () => { expect(steps("p-woro", "bellh")).toEqual([0, 2, 4, 5, 7, 9, 11]); expect(loopById("p-woro")!.bpm).toBe(148); });
 });
 describe("bar grid", () => {
   it("bar length", () => { expect(barSeconds(120, 4)).toBe(2); expect(barSeconds(60, 3)).toBe(3); });

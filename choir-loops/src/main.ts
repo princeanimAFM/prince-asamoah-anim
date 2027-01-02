@@ -3,7 +3,7 @@ import { LOOPS, Loop, loopById } from "./loops";
 import { LoopPlayer } from "./player";
 import { Category, METERS, MeterId, meterOf } from "./theory";
 import { clampBpm } from "./grid";
-import { assetExists } from "./render";
+import { CREDITS } from "./credits";
 
 // The screen is built with textContent and properties only (never innerHTML).
 type Kids = (Node | string | null | false)[];
@@ -22,9 +22,8 @@ function saveJson(key: string, value: unknown) { try { localStorage.setItem("cho
 interface SavedMix { name: string; meter: MeterId; bpm: number; loops: { id: string; volume: number }[] }
 let player: LoopPlayer | null = null;
 const P = () => (player ??= new LoopPlayer());
-const present = new Set<string>();           // recorded loops whose file is on this computer
 let feel: MeterId | "all" = "all"; let working = false;
-// Saved loops stay in the browser. Instrument loops from older versions no longer exist, so they are left out of the list.
+// Saved loops stay in the browser. Loops from older versions may no longer exist, so they are left out of the list.
 const allSaved: SavedMix[] = loadJson<SavedMix[]>("mixes", []);
 let saved: SavedMix[] = (Array.isArray(allSaved) ? allSaved : []).filter(m => m && typeof m.name === "string" && Array.isArray(m.loops) && METERS.some(x => x.id === m.meter) && m.loops.some(l => loopById(l?.id)));
 
@@ -50,7 +49,7 @@ const tell = (text: string) => void ask(text, "OK", { cancel: false });
 document.addEventListener("pointerup", () => { const c = P().ctx; if (c.state !== "running") void c.resume(); });
 document.addEventListener("click", () => { const c = P().ctx; if (c.state !== "running") void c.resume(); });
 
-const GROUPS: { cat: Category; title: string }[] = [{ cat: "Praise", title: "Praise" }, { cat: "Worship", title: "Worship" }, { cat: "Drum kit", title: "Drum kit" }];
+const GROUPS: { cat: Category; title: string }[] = [{ cat: "Praise", title: "Praise" }, { cat: "Worship", title: "Worship" }];
 const nameEl = el("h2", { class: "now", textContent: "Choose a loop" }); const aboutEl = el("p", { class: "muted", style: "margin:.2rem 0 1.4rem", textContent: "Tap any loop and it starts playing." });
 const bpmEl = el("div", { class: "bigbpm", textContent: "–" }); const dots = el("div", { class: "beatdots", ariaHidden: "true" });
 const playBtn = el("button", { class: "primary play", textContent: "▶ Play", onclick: () => void toggle() });
@@ -64,7 +63,7 @@ const feelEl = el("div", { class: "chips", role: "group", ariaLabel: "Feel" }); 
 const step = (label: string, aria: string, d: number) => el("button", { class: "round", textContent: label, ariaLabel: aria, onclick: () => void setSpeed(P().bpm + d) });
 
 document.getElementById("app")!.append(
-  el("header", {}, [el("h1", { textContent: "∞ Choir Loops" }), el("span", { class: "muted", textContent: "Drums and percussion to keep your band and choir in time" })]),
+  el("header", {}, [el("h1", { textContent: "∞ Choir Loops" }), el("span", { class: "muted", textContent: "Percussion loops to play along with your band and choir" })]),
   el("main", {}, [
     el("div", { class: "side" }, [
       el("section", { class: "card", ariaLabel: "Now playing" }, [
@@ -80,7 +79,9 @@ document.getElementById("app")!.append(
     ]),
     el("section", { class: "card", ariaLabel: "Loops" }, [feelEl, libEl]),
   ]),
-  el("footer", { textContent: "Choir Loops · percussion only · nothing is uploaded or tracked" }), busy,
+  el("footer", {}, ["Choir Loops · percussion only · nothing is uploaded or tracked",
+    el("details", { class: "credits" }, [el("summary", { textContent: "Credits" }), el("ul", {}, CREDITS.map(c => el("li", {}, [el("strong", { textContent: c.what }), el("span", { textContent: c.who }),
+      el("span", {}, [el("a", { href: c.url, target: "_blank", rel: "noopener noreferrer", textContent: "Source" }), " · ", el("a", { href: c.licenceUrl, target: "_blank", rel: "noopener noreferrer", textContent: c.licence })])])))])]), busy,
 );
 
 // ---------- actions ----------
@@ -128,7 +129,7 @@ function sync() {
 function renderFeel() { feelEl.replaceChildren(...[{ id: "all" as const, name: "All" }, ...METERS].map(m => el("button", { class: m.id === feel ? "on" : "", textContent: m.name, ariaPressed: String(m.id === feel), onclick: () => { feel = m.id; renderFeel(); renderLib(); } }))); }
 function renderLib() {
   const now = groove()?.id, on = !!player?.isPlaying;
-  libEl.replaceChildren(...GROUPS.flatMap(g => { const items = LOOPS.filter(l => l.category === g.cat && (feel === "all" || l.meter === feel) && (l.kind !== "audio" || present.has(l.id)));
+  libEl.replaceChildren(...GROUPS.flatMap(g => { const items = LOOPS.filter(l => l.category === g.cat && (feel === "all" || l.meter === feel));
     return items.length ? [el("h2", { textContent: g.title, style: "margin-top:1.4rem" }), el("div", { class: "grooves" }, items.map(l => el("button", { class: "groove" + (l.id === now ? " in" : ""), ariaPressed: String(l.id === now), onclick: () => choose(l) }, [
       el("span", { class: "ico", ariaHidden: "true", textContent: l.id === now && on ? "■" : "▶" }), el("span", { class: "gname", textContent: l.name }), el("span", { class: "desc", textContent: `${l.bpm} · ${meterOf(l.meter).label}` })])))] : []; }));
 }
@@ -137,7 +138,6 @@ function renderSaved() {
     el("button", { class: "sm danger", textContent: "✕", ariaLabel: `Delete ${s.name}`, onclick: async () => { if ((await ask(`Delete "${s.name}"?`, "Delete")) !== null) { saved = saved.filter(x => x !== s); saveJson("mixes", saved); renderSaved(); } } })])) : [el("li", { class: "muted", textContent: "Set the speed and sounds you like, then save it for Sunday." })]));
 }
 renderFeel(); renderSaved(); sync();
-void Promise.all(LOOPS.filter(l => l.file).map(async l => { if (await assetExists(l.file!)) present.add(l.id); })).then(renderLib);
 
 document.addEventListener("keydown", ev => { const t = ev.target as HTMLElement; if (["INPUT", "BUTTON"].includes(t.tagName) || t.closest("dialog")) return; if (ev.code === "Space") { ev.preventDefault(); void toggle(); } });
 

@@ -1,5 +1,7 @@
 node_modules
 dist
 .env*
-# recorded loops: other people's recordings, never published (see public/loops/README.md)
-public/loops/*.wav
+# other people's recordings used as a guide must never be committed; the app's own sounds are .flac
+*.wav
+*.mp3
+*.m4a

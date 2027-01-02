@@ -4,17 +4,15 @@ export interface Loop {
   id: string; name: string; category: Category; meter: MeterId; bars: number; bpm: number;   // bpm = the speed the loop was made for
   kind: "drums" | "click" | "audio"; file?: string;
 }
-/** Patterns are played out over 4 bars so that the small human differences between hits don't repeat every bar. */
-export const DRUM_BARS = 4;
+/** Patterns are played out over 8 bars so that the small human differences between hits don't repeat every bar. */
+export const DRUM_BARS = 8;
+const audio = (id: string, name: string, bars: number, bpm: number, file: string): Loop => ({ id, name, category: "Praise", meter: "44", bars, bpm, kind: "audio", file: `sounds/${file}.flac` });
 
 export const LOOPS: Loop[] = [
   ...DRUM_PATTERNS.map((d): Loop => ({ id: d.id, name: d.name, category: d.category, meter: d.meter, bars: DRUM_BARS, bpm: d.bpm, kind: "drums" })),
+  // free recorded loops, cut to whole bars (licences in credits.ts)
+  audio("a-african", "African drums", 8, 138, "african-drums"), audio("a-perc126", "Percussion groove", 8, 126, "percussion-126"),
   ...METERS.map((m): Loop => ({ id: `click-${m.id}`, name: "Click", category: "Extra", meter: m.id, bars: 1, bpm: 100, kind: "click" })),
-  // Recorded loops, cut to whole bars. The files stay on this computer only (git-ignored, see public/loops/README.md), so an entry is
-  // hidden when its file is missing. Speed changes use time-stretch.
-  { id: "a-ariaria", name: "Nigeria Ariaria praise (recording)", category: "Praise", meter: "128", bars: 8, bpm: 124, kind: "audio", file: "loops/ariaria-recording.wav" },
-  { id: "a-woro", name: "Woro praise (recording)", category: "Praise", meter: "128", bars: 8, bpm: 148, kind: "audio", file: "loops/woro-praise-recording.wav" },
-  { id: "a-worship44", name: "4/4 worship loop (recording)", category: "Worship", meter: "44", bars: 8, bpm: 70, kind: "audio", file: "loops/worship-44-recording.wav" },
 ];
 export const loopById = (id: string): Loop | undefined => LOOPS.find(l => l.id === id);
 

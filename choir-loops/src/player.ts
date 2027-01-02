@@ -22,7 +22,9 @@ export class LoopPlayer {
 
   constructor() {
     this.verb.buffer = impulse(this.ctx, 2.6);
-    this.master.connect(this.dry).connect(this.ctx.destination); this.master.connect(this.verb).connect(this.wet).connect(this.ctx.destination);
+    // a safety limiter: several sounds together get held back instead of distorting
+    const limit = this.ctx.createDynamicsCompressor(); limit.threshold.value = -4; limit.knee.value = 3; limit.ratio.value = 20; limit.attack.value = 0.002; limit.release.value = 0.12; limit.connect(this.ctx.destination);
+    this.master.connect(this.dry).connect(limit); this.master.connect(this.verb).connect(this.wet).connect(limit);
     this.wet.gain.value = 0.12; this.master.gain.value = 0.85;
   }
   get isPlaying() { return this.playing; }

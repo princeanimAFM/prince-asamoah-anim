@@ -57,9 +57,9 @@ notice and ask first. Built-in songs must be out of copyright (tune and words).
 
 ## Choir Loops checks
 
-From `choir-loops/` (percussion loops that keep the church band in time; no melodic instruments, the band plays those; no accounts): `npm test`,
+From `choir-loops/` (percussion loops the church band plays along to; no melodic instruments and no drum kit sounds, the church has its own band and drummer; no accounts): `npm test`,
 `npm run typecheck` and `npm run build` must all pass before a commit. Saved mixes stay in the browser (localStorage), so it holds no
-personal data. Adding logins, uploads or any server changes that: update the privacy notice and ask first.
+personal data. Sounds must be free to use and listed in `src/credits.ts`; never add Prince's guide recordings, they belong to someone else. Adding logins, uploads or any server changes that: update the privacy notice and ask first.
 
 ## RMR Dev Works brand
 
