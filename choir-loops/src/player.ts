@@ -3,7 +3,7 @@ import { MeterId, meterOf } from "./theory";
 import { barSeconds, clampBpm, loopOffset, nextBar, regridStart } from "./grid";
 import { renderLoop, SAMPLE_RATE } from "./render";
 
-export interface Layer { loop: Loop; volume: number; mute: boolean; solo: boolean; on: boolean; gain: GainNode; analyser: AnalyserNode; buffer: AudioBuffer | null; source: AudioBufferSourceNode | null }
+export interface Layer { loop: Loop; volume: number; gain: GainNode; analyser: AnalyserNode; buffer: AudioBuffer | null; source: AudioBufferSourceNode | null }
 
 function impulse(ctx: AudioContext, secs: number): AudioBuffer {
   const len = Math.floor(ctx.sampleRate * secs), b = ctx.createBuffer(2, len, ctx.sampleRate);
@@ -14,7 +14,7 @@ function impulse(ctx: AudioContext, secs: number): AudioBuffer {
 export class LoopPlayer {
   ctx = new AudioContext({ sampleRate: SAMPLE_RATE });
   layers: Layer[] = [];
-  meter: MeterId = "44"; bpm = 80; rootPc = 0; countIn = false;
+  meter: MeterId = "44"; bpm = 80; countIn = false;
   private master = this.ctx.createGain(); private dry = this.ctx.createGain(); private wet = this.ctx.createGain(); private verb = this.ctx.createConvolver();
   private cache = new Map<string, AudioBuffer>();
   private playing = false; private t0 = 0; private gridBar = 1; // bar length the current grid was started with
@@ -33,27 +33,25 @@ export class LoopPlayer {
   setEcho(v: number) { this.wet.gain.value = v; this.dry.gain.value = 1 - v * 0.3; }
 
   private async bufferFor(loop: Loop): Promise<AudioBuffer> {
-    const key = `${loop.id}|${this.bpm}|${this.rootPc}`; let b = this.cache.get(key);
-    if (!b) { b = await renderLoop(loop, loop.kind === "drums" || loop.kind === "click" || loop.kind === "audio" ? 0 : this.rootPc, this.bpm); this.cache.set(key, b); if (this.cache.size > 400) this.cache.delete(this.cache.keys().next().value as string); }
+    const key = `${loop.id}|${this.bpm}`; let b = this.cache.get(key);
+    if (!b) { b = await renderLoop(loop, this.bpm); this.cache.set(key, b); if (this.cache.size > 60) this.cache.delete(this.cache.keys().next().value as string); }
     return b;
   }
-  private gainValue(l: Layer): number { const anySolo = this.layers.some(x => x.solo); return l.mute || (anySolo && !l.solo) ? 0 : l.volume; }
-  applyGains() { for (const l of this.layers) l.gain.gain.setTargetAtTime(this.gainValue(l), this.ctx.currentTime, 0.02); }
+  applyGains() { for (const l of this.layers) l.gain.gain.setTargetAtTime(l.volume, this.ctx.currentTime, 0.02); }
 
   async add(loopId: string): Promise<boolean> {
     const loop = loopById(loopId); if (!loop || this.layers.some(l => l.loop.id === loopId)) return false;
     const gain = this.ctx.createGain(), analyser = this.ctx.createAnalyser(); analyser.fftSize = 256; gain.connect(analyser); gain.connect(this.master);
-    const layer: Layer = { loop, volume: loop.category === "Click" ? 0.5 : 0.8, mute: false, solo: false, on: true, gain, analyser, buffer: null, source: null };
+    const layer: Layer = { loop, volume: loop.category === "Extra" ? 0.6 : 0.9, gain, analyser, buffer: null, source: null };
     this.layers.push(layer); this.applyGains();
     layer.buffer = await this.bufferFor(loop);
-    if (this.playing && layer.on) this.startLayer(layer);
+    if (this.playing) this.startLayer(layer);
     return true;
   }
   remove(loopId: string) { const i = this.layers.findIndex(l => l.loop.id === loopId); if (i < 0) return; this.stopLayer(this.layers[i]); this.layers[i].gain.disconnect(); this.layers[i].analyser.disconnect(); this.layers.splice(i, 1); this.applyGains(); }
   clear() { [...this.layers].forEach(l => this.remove(l.loop.id)); }
-  setOn(loopId: string, on: boolean) { const l = this.layers.find(x => x.loop.id === loopId); if (!l) return; l.on = on; if (this.playing) { if (on) this.startLayer(l); else this.stopLayer(l); } }
 
-  /** Start a layer in phase with the grid: on the next bar line, or right away (mid-bar) after a tempo or key change. */
+  /** Start a layer in phase with the grid: on the next bar line, or right away (mid-bar) after a tempo change. */
   private startLayer(l: Layer, immediate = false) {
     if (!l.buffer || l.source) return;
     const bar = this.barSec; let time: number, offset: number;
@@ -73,15 +71,15 @@ export class LoopPlayer {
     const bar = this.barSec; let start = this.ctx.currentTime + 0.1;
     if (this.countIn) { const beat = 60 / this.bpm, m = meterOf(this.meter); for (let i = 0; i < m.beatsPerBar; i++) this.tick(start + i * beat, i === 0); start += m.beatsPerBar * beat; }
     this.t0 = start; this.gridBar = bar; this.playing = true;
-    for (const l of this.layers) if (l.on) { l.source = null; this.startLayer(l); }
+    for (const l of this.layers) { l.source = null; this.startLayer(l); }
   }
   private tick(t: number, accent: boolean) { const o = this.ctx.createOscillator(), g = this.ctx.createGain(); o.type = "square"; o.frequency.value = accent ? 1600 : 1100; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.2, t + 0.002); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.05); o.connect(g).connect(this.master); o.start(t); o.stop(t + 0.08); }
   stop() { for (const l of this.layers) this.stopLayer(l); this.playing = false; }
 
-  /** Change tempo and/or key: re-make every layer, then carry on from the same place in the music. */
-  async retune(bpm: number, rootPc: number, onProgress?: (d: number, t: number) => void) {
+  /** Change tempo: re-make every layer, then carry on from the same place in the music. */
+  async retune(bpm: number, onProgress?: (d: number, t: number) => void) {
     const token = ++this.version; const pos = this.positionBars(), was = this.playing;
-    this.bpm = clampBpm(bpm); this.rootPc = ((rootPc % 12) + 12) % 12;
+    this.bpm = clampBpm(bpm);
     const bufs: AudioBuffer[] = []; let done = 0;
     for (const l of this.layers) { bufs.push(await this.bufferFor(l.loop)); onProgress?.(++done, this.layers.length); if (token !== this.version) return; }
     if (token !== this.version) return;
@@ -89,7 +87,7 @@ export class LoopPlayer {
     if (was) {
       for (const l of this.layers) this.stopLayer(l);
       this.t0 = regridStart(this.ctx.currentTime + 0.05, pos, this.barSec); this.gridBar = this.barSec;
-      for (const l of this.layers) if (l.on) this.startLayer(l, true);
+      for (const l of this.layers) this.startLayer(l, true);
     }
   }
   /** Change feel (meter): only allowed when no layers are loaded. */

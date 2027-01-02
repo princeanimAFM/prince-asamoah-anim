@@ -15,5 +15,4 @@ export const loopOffset = (barIndex: number, loopBars: number, bar: number): num
 /** Keep the same musical position when the tempo changes: new grid start so that `posBars` bars have elapsed at `now`. */
 export const regridStart = (now: number, posBars: number, newBar: number): number => now - posBars * newBar;
 
-export const clampBpm = (bpm: number): number => Math.min(160, Math.max(40, Math.round(bpm)));
-export const transposeRoot = (rootPc: number, semis: number): number => (((rootPc + semis) % 12) + 12) % 12;
+export const clampBpm = (bpm: number): number => Math.min(180, Math.max(40, Math.round(bpm)));

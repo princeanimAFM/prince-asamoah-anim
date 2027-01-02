@@ -1,69 +1,44 @@
 import { describe, it, expect } from "vitest";
-import { LOOPS, eventsFor, STARTER_MIXES, loopById } from "../src/loops";
-import { METERS, meterOf, voiceChord, bassNote, chordPitchClasses, PROGRESSIONS, DRUM_PATTERNS, WARMUPS, drumHits } from "../src/theory";
-import { barSeconds, nextBar, loopOffset, regridStart, clampBpm, transposeRoot } from "../src/grid";
+import { LOOPS, eventsFor, loopById } from "../src/loops";
+import { METERS, meterOf, DRUM_PATTERNS, drumHits } from "../src/theory";
+import { barSeconds, nextBar, loopOffset, regridStart, clampBpm } from "../src/grid";
+import { stretchLoop } from "../src/stretch";
+
+const steps = (id: string, kind: string) => { const p = DRUM_PATTERNS.find(x => x.id === id)!, m = meterOf(p.meter); return drumHits(p).hits.filter(h => h.kind === kind && h.start < m.beatsPerBar).map(h => Math.round(h.start * m.sub)); };
 
 describe("library", () => {
-  it("has lots of loops with unique ids", () => {
-    expect(LOOPS.length).toBeGreaterThan(200);
+  it("is percussion only, with unique ids", () => {
     expect(new Set(LOOPS.map(l => l.id)).size).toBe(LOOPS.length);
+    expect([...new Set(LOOPS.map(l => l.category))].sort()).toEqual(["Drum kit", "Extra", "Praise", "Worship"]);
+    for (const l of LOOPS) expect(l.name, l.id).not.toMatch(/piano|organ|guitar|bass|strings|choir/i);
   });
-  it("covers every category and every meter", () => {
-    for (const cat of ["Keys", "Organ", "Pads & Voices", "Guitar", "Bass", "Drums", "Percussion", "Warm-ups", "Click"]) expect(LOOPS.some(l => l.category === cat), cat).toBe(true);
-    for (const m of METERS) expect(LOOPS.filter(l => l.meter === m.id && l.kind === "drums").length, m.label).toBeGreaterThan(2);
-  });
-  it("every loop has events inside its own length, in every key", () => {
-    for (const l of LOOPS.filter(x => x.kind !== "audio")) for (const root of [0, 5, 7, 9, 11]) {
-      const e = eventsFor(l, root), beats = l.bars * meterOf(l.meter).beatsPerBar;
-      expect(e.beats).toBe(beats);
-      expect(e.notes.length + e.hits.length, l.id).toBeGreaterThan(0);
-      for (const n of e.notes) { expect(n.start, l.id).toBeGreaterThanOrEqual(0); expect(n.start, l.id).toBeLessThan(beats); expect(n.dur).toBeGreaterThan(0); expect(n.midi).toBeGreaterThanOrEqual(24); expect(n.midi).toBeLessThanOrEqual(96); expect(n.vel).toBeGreaterThan(0); expect(n.vel).toBeLessThanOrEqual(1); }
-      for (const h of e.hits) { expect(h.start, l.id).toBeGreaterThanOrEqual(0); expect(h.start, l.id).toBeLessThan(beats); }
+  it("has praise, worship and extras for every feel", () => { for (const m of METERS) for (const c of ["Praise", "Worship", "Extra"]) expect(LOOPS.some(l => l.meter === m.id && l.category === c), `${m.label} ${c}`).toBe(true); });
+  it("every groove has at least three sounds, so none is thin", () => { for (const p of DRUM_PATTERNS.filter(p => p.category !== "Extra")) expect(Object.keys(p.rows).length, p.id).toBeGreaterThanOrEqual(3); });
+  it("every loop's hits are inside its length and its speed is allowed", () => {
+    for (const l of LOOPS) {
+      const e = eventsFor(l); expect(e.beats).toBe(l.bars * meterOf(l.meter).beatsPerBar); expect(clampBpm(l.bpm)).toBe(l.bpm);
+      if (l.kind !== "audio") expect(e.hits.length, l.id).toBeGreaterThan(0);
+      for (const h of e.hits) { expect(h.start).toBeGreaterThanOrEqual(0); expect(h.start).toBeLessThan(e.beats); }
     }
   });
-  it("warm-ups fill their bars exactly", () => {
-    for (const w of WARMUPS) expect(w.notes.reduce((a, n) => a + n.dur, 0), w.id).toBe(w.bars * 4);
+  it("rows have the right number of steps per bar", () => {
+    for (const d of DRUM_PATTERNS) for (const rows of Object.values(d.rows)) { expect([1, 2, 4]).toContain(rows!.length); for (const r of rows!) { expect(r.length, d.id).toBe(meterOf(d.meter).beatsPerBar * meterOf(d.meter).sub); expect(r).toMatch(/^[.oxX]+$/); } }
   });
-  it("drum rows have the right number of steps per bar", () => {
-    for (const d of DRUM_PATTERNS) { const m = meterOf(d.meter), steps = m.beatsPerBar * m.sub; for (const rows of Object.values(d.rows)) for (const r of rows!) expect(r.length, `${d.id}`).toBe(steps); expect(drumHits(d).hits.length).toBeGreaterThan(0); }
-  });
-  it("chords are in the chosen key and the bass plays the root", () => {
-    const g = PROGRESSIONS.find(p => p.id === "worship")!; // G = 7
-    const names = g.chords.map(ch => chordPitchClasses(7, ch));
-    expect(names[0]).toEqual([7, 11, 2]); expect(names[1]).toEqual([2, 6, 9]); expect(names[2]).toEqual([4, 7, 11]); expect(names[3]).toEqual([0, 4, 7]);
-    for (const ch of g.chords) { const v = voiceChord(7, ch); expect(Math.min(...v)).toBeGreaterThanOrEqual(43); expect(Math.max(...v)).toBeLessThanOrEqual(70); expect(bassNote(7, ch) % 12).toBe((7 + ch.semi) % 12); }
-  });
-  it("starter mixes only use loops that exist in that meter", () => {
-    for (const s of STARTER_MIXES) for (const id of s.loops) { const l = loopById(id); expect(l, id).toBeDefined(); expect(l!.meter, id).toBe(s.meter); }
-  });
+  it("recorded loops name a file in public/loops", () => { for (const r of LOOPS.filter(l => l.kind === "audio")) expect(r.file).toMatch(/^loops\/[a-z0-9-]+\.wav$/); });
 });
-
+describe("rhythms taken from the recordings", () => {
+  it("praise loop: 3-3-4-2-4 clave bell at 141", () => { expect(steps("p-praise", "bell")).toEqual([0, 3, 6, 10, 12]); expect(loopById("p-praise")!.bpm).toBe(141); });
+  it("Ariaria: 2-2-3-2-3 bell at 124", () => { expect(steps("p-ariaria", "bell")).toEqual([0, 2, 4, 7, 9]); expect(loopById("p-ariaria")!.bpm).toBe(124); });
+});
 describe("bar grid", () => {
   it("bar length", () => { expect(barSeconds(120, 4)).toBe(2); expect(barSeconds(60, 3)).toBe(3); });
   it("next bar boundary", () => {
     expect(nextBar(10, 2, 10, 0).barIndex).toBe(0); expect(nextBar(10, 2, 10.5, 0).time).toBeCloseTo(12); expect(nextBar(10, 2, 13.99, 0).barIndex).toBe(2); expect(nextBar(10, 2, 4, 0).barIndex).toBe(0);
     expect(nextBar(10, 2, 10).barIndex).toBe(1); // a loop asked for right on the beat waits one bar rather than clip its start
   });
-  it("loops of different lengths stay in phase", () => {
-    expect(loopOffset(0, 4, 2)).toBe(0); expect(loopOffset(5, 4, 2)).toBe(2); expect(loopOffset(7, 4, 2)).toBe(6); expect(loopOffset(6, 1, 2)).toBe(0); expect(loopOffset(3, 2, 2)).toBe(2);
-  });
-  it("tempo change keeps the musical position", () => {
-    const newStart = regridStart(100, 2.5, 3); expect((100 - newStart) / 3).toBeCloseTo(2.5);
-  });
-  it("limits and transposing", () => { expect(clampBpm(10)).toBe(40); expect(clampBpm(999)).toBe(160); expect(clampBpm(72.4)).toBe(72); expect(transposeRoot(11, 2)).toBe(1); expect(transposeRoot(0, -1)).toBe(11); });
-});
-
-import { stretchLoop } from "../src/stretch";
-describe("Ariaria praise", () => {
-  it("bell plays the fume-fume pattern 2-2-3-2-3 once per 12/8 bar", () => {
-    const l = loopById("p-ariaria")!; expect(l.meter).toBe("128"); expect(l.name).toBe("Nigeria Ariaria praise");
-    const bell = eventsFor(l, 0).hits.filter(h => h.kind === "bell").map(h => h.start);
-    expect(bell).toEqual([0, 2 / 3, 4 / 3, 7 / 3, 3]);
-  });
-  it("recorded loops are whole bars at a sensible tempo, and name a file in public/loops", () => {
-    const recs = LOOPS.filter(l => l.kind === "audio"); expect(recs.map(r => r.id).sort()).toEqual(["a-ariaria", "a-worship44", "a-woro"].sort());
-    for (const r of recs) { expect(Number.isInteger(r.bars)).toBe(true); expect(r.asset!.bpm).toBeGreaterThan(40); expect(r.asset!.bpm).toBeLessThan(161); expect(r.asset!.file).toMatch(/^loops\/[a-z0-9-]+\.wav$/); }
-  });
+  it("loops of different lengths stay in phase", () => { expect(loopOffset(0, 4, 2)).toBe(0); expect(loopOffset(5, 4, 2)).toBe(2); expect(loopOffset(7, 4, 2)).toBe(6); expect(loopOffset(6, 1, 2)).toBe(0); expect(loopOffset(3, 2, 2)).toBe(2); });
+  it("tempo change keeps the musical position", () => { expect((100 - regridStart(100, 2.5, 3)) / 3).toBeCloseTo(2.5); });
+  it("speed limits", () => { expect(clampBpm(10)).toBe(40); expect(clampBpm(999)).toBe(180); expect(clampBpm(72.4)).toBe(72); });
 });
 describe("time-stretch", () => {
   const sr = 44100, tone = (n: number) => { const a = new Float32Array(n); for (let i = 0; i < n; i++) a[i] = Math.sin(2 * Math.PI * 441 * i / sr); return a; };
