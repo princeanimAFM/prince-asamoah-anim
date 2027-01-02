@@ -55,6 +55,12 @@ From `choir-studio/` (a church choir web app: stems, loops, tempo and key, pract
 (IndexedDB), so it holds no personal data. Adding logins, a shared library or any server changes that: update the privacy
 notice and ask first. Built-in songs must be out of copyright (tune and words).
 
+## Choir Loops checks
+
+From `choir-loops/` (loop station for the church choir: synthesised loops, speed and key, saved mixes, no accounts): `npm test`,
+`npm run typecheck` and `npm run build` must all pass before a commit. Saved mixes stay in the browser (localStorage), so it holds no
+personal data. Adding logins, uploads or any server changes that: update the privacy notice and ask first.
+
 ## RMR Dev Works brand
 
 Use the same brand everywhere (RMR Hub, invoices, contracts, TikTok, the `apps/` link page):
