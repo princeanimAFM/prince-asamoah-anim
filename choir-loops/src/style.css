@@ -82,3 +82,8 @@ footer{text-align:center;color:#56566e;font-size:.8rem;padding:1rem 1rem 3rem}
 .grid2 .row button[onclick]{min-width:0}
 .bigbpm{font-size:2.6rem}
 .grid2>div>.row:last-child{flex-wrap:wrap}
+dialog.ask{width:min(92vw,400px);padding:1.6rem;border-radius:var(--r);background:#14141f;color:var(--text);border:1px solid var(--line);box-shadow:0 30px 80px rgba(0,0,0,.6)}
+dialog.ask::backdrop{background:rgba(5,5,10,.7);backdrop-filter:blur(6px)}
+dialog.ask p{margin:0 0 1rem;font-size:1.1rem}
+main>*,.card{min-width:0}
+@media(max-width:560px){.card{padding:1.1rem}.bigbpm{font-size:2.3rem}}

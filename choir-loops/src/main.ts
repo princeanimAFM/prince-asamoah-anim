@@ -30,6 +30,24 @@ const busy = el("div", { class: "busy", role: "status", ariaLive: "polite" }, [e
 const showBusy = (t: string) => { (document.getElementById("busyText") as HTMLElement).textContent = t; busy.classList.add("show"); };
 const hideBusy = () => busy.classList.remove("show");
 
+/** In-app pop-up (hosted pages can block the browser's own alert, confirm and prompt). Resolves to the typed text, "" for a plain OK, or null if cancelled. */
+function ask(text: string, ok: string, opts: { input?: boolean; cancel?: boolean } = {}): Promise<string | null> {
+  return new Promise(done => {
+    const field = opts.input ? el("input", { type: "text", maxLength: 40, ariaLabel: text }) : null; let result: string | null = null;
+    const accept = () => { result = field ? field.value.trim() : ""; dlg.close(); };
+    if (field) field.onkeydown = ev => { if (ev.key === "Enter") { ev.preventDefault(); accept(); } };
+    const body = el("div", {}, [
+      el("p", { textContent: text }), field,
+      el("div", { class: "row", style: "justify-content:flex-end;margin-top:1.2rem" }, [opts.cancel !== false && el("button", { type: "button" as const, textContent: "Cancel", onclick: () => dlg.close() }), el("button", { type: "button" as const, class: "primary", textContent: ok, onclick: accept })])]);
+    const dlg = el("dialog", { class: "ask", ariaLabel: text, onclose: () => { dlg.remove(); done(result); } }, [body]);
+    document.body.append(dlg); dlg.showModal(); field?.focus();
+  });
+}
+const tell = (text: string) => void ask(text, "OK", { cancel: false });
+// phones only allow sound that starts from a tap, so wake the audio on the first touch
+document.addEventListener("pointerup", () => { const c = P().ctx; if (c.state !== "running") void c.resume(); });
+document.addEventListener("click", () => { const c = P().ctx; if (c.state !== "running") void c.resume(); });
+
 const bpmEl = el("div", { class: "bigbpm", textContent: "80" }); const keyEl = el("div", { class: "keyname", textContent: "C" });
 const playBtn = el("button", { class: "primary", textContent: "▶ Play", style: "min-width:120px;font-size:1.2rem", onclick: () => toggle() });
 const dots = el("div", { class: "beatdots", ariaHidden: "true" });
@@ -64,14 +82,14 @@ document.getElementById("app")!.append(
         el("div", { class: "grid2", style: "margin-top:.6rem" }, [el("label", { class: "ctl" }, ["Church hall echo", echo]), el("label", { class: "ctl" }, ["Master volume", vol])]),
       ]),
       el("section", { class: "card", ariaLabel: "Your mix" }, [
-        el("div", { class: "row" }, [el("h2", { textContent: "Your mix", style: "margin:0" }), el("button", { textContent: "Clear all", style: "margin-left:auto", onclick: () => { P().clear(); sync(); renderLib(); } }), el("button", { textContent: "Save this mix", onclick: () => saveMix() })]),
+        el("div", { class: "row" }, [el("h2", { textContent: "Your mix", style: "margin:0" }), el("button", { textContent: "Clear all", style: "margin-left:auto", onclick: () => { P().clear(); sync(); renderLib(); } }), el("button", { textContent: "Save this mix", onclick: () => void saveMix() })]),
         emptyMsg, layersEl,
         el("p", { class: "note", textContent: "Loops always start on the next bar, so everything stays together. Slow the speed for learning a part; speed it up when the choir is confident." }),
       ]),
       el("section", { class: "card", ariaLabel: "Starter mixes" }, [el("h2", { textContent: "Starter mixes" }), starterEl, el("h2", { textContent: "My saved mixes", style: "margin-top:1rem" }), savedEl]),
     ]),
     el("section", { class: "card", ariaLabel: "Loop library" }, [
-      el("h2", { textContent: `Loop library (${LOOPS.length} loops)` }), meterEl, search, catEl, libEl,
+      el("h2", { textContent: `Loop library (${LOOPS.filter(l => l.kind !== "audio").length} loops)` }), meterEl, search, catEl, libEl,
     ]),
   ]),
   el("footer", { textContent: "Choir Loops · built-in sounds are made by the app itself · nothing is uploaded or tracked" }), busy,
@@ -88,13 +106,13 @@ async function retune(bpm: number, rootPc: number) {
 }
 async function addLoop(id: string) {
   const p = P(); showBusy("Making the loop…");
-  try { await p.add(id); } catch { alert("Sorry, that loop could not be made."); } finally { hideBusy(); }
+  try { await p.add(id); } catch { tell("Sorry, that loop could not be made."); } finally { hideBusy(); }
   sync(); renderLib();
 }
 function toggleLoop(id: string) { const p = P(); if (p.layers.some(l => l.loop.id === id)) { p.remove(id); sync(); renderLib(); } else void addLoop(id); }
 async function setFeel(m: MeterId) {
   const p = P(); if (m === meter) return;
-  if (p.layers.length && !confirm("Changing the feel clears your mix. Continue?")) return;
+  if (p.layers.length && (await ask("Changing the feel clears your mix.", "Change feel")) === null) return;
   p.stop(); p.clear(); p.setMeter(m); meter = m; renderMeter(); renderLib(); sync();
 }
 async function loadMix(m: { meter: MeterId; bpm: number; rootPc: number; loops: { id: string; volume?: number; mute?: boolean }[] }) {
@@ -106,9 +124,9 @@ async function loadMix(m: { meter: MeterId; bpm: number; rootPc: number; loops: 
   finally { hideBusy(); }
   renderMeter(); renderLib(); sync(); await p.play(); sync();
 }
-function saveMix() {
-  const p = P(); if (!p.layers.length) { alert("Add some loops first."); return; }
-  const name = window.prompt("Name this mix:", "")?.trim().slice(0, 40); if (!name) return;
+async function saveMix() {
+  const p = P(); if (!p.layers.length) { tell("Add some loops first."); return; }
+  const name = (await ask("Name this mix", "Save", { input: true }))?.slice(0, 40); if (!name) return;
   saved = [{ name, meter, bpm: p.bpm, rootPc: p.rootPc, loops: p.layers.map(l => ({ id: l.loop.id, volume: l.volume, mute: l.mute })) }, ...saved.filter(s => s.name !== name)].slice(0, 30);
   saveJson("mixes", saved); renderSaved();
 }
@@ -138,7 +156,7 @@ function renderLib() {
 function renderStarters() { starterEl.replaceChildren(...STARTER_MIXES.map(s => el("button", { textContent: s.name, title: s.desc, onclick: () => void loadMix({ meter: s.meter, bpm: s.bpm, rootPc: s.rootPc, loops: s.loops.map(id => ({ id })) }) }))); }
 function renderSaved() {
   savedEl.replaceChildren(...(saved.length ? saved.map((s, i) => el("li", {}, [el("button", { class: "name", textContent: `${s.name} (${s.bpm} bpm, ${NOTE_NAMES[s.rootPc] ?? "C"}, ${meterOf(s.meter).label})`, onclick: () => void loadMix(s) }),
-    el("button", { class: "sm danger", textContent: "🗑", ariaLabel: `Delete ${s.name}`, onclick: () => { if (confirm(`Delete "${s.name}"?`)) { saved.splice(i, 1); saveJson("mixes", saved); renderSaved(); } } })])) : [el("li", { class: "muted", textContent: "None yet. Build a mix, then press Save this mix." })]));
+    el("button", { class: "sm danger", textContent: "🗑", ariaLabel: `Delete ${s.name}`, onclick: async () => { if ((await ask(`Delete "${s.name}"?`, "Delete")) !== null) { saved.splice(i, 1); saveJson("mixes", saved); renderSaved(); } } })])) : [el("li", { class: "muted", textContent: "None yet. Build a mix, then press Save this mix." })]));
 }
 renderMeter(); renderCats(); renderLib(); renderStarters(); renderSaved(); sync();
 void Promise.all(LOOPS.filter(l => l.asset).map(async l => { if (await assetExists(l.asset!.file)) present.add(l.id); })).then(() => renderLib());
