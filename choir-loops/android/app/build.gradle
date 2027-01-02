@@ -1,0 +1,18 @@
+plugins { id "com.android.application" version "8.11.1" }
+
+// The signing key is never in the repository. Without it an unsigned APK is built, which phones refuse to install.
+// A folder kept outside the repository, holding packed/index.json and recordings, for a private copy with someone's own loops already inside.
+def packed = System.getenv("CHOIR_PACKED")
+def keyFile = System.getenv("CHOIR_KEYSTORE")
+
+android {
+    namespace "com.rmrdevworks.choirloops"
+    compileSdk 35
+    defaultConfig { applicationId "com.rmrdevworks.choirloops"; minSdk 26; targetSdk 34; versionCode 1; versionName "1.0" }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+    sourceSets { main { assets.srcDirs = ["../../dist"] + (packed ? [packed] : []) } } // the web app, made by `npm run build`
+    if (keyFile) {
+        signingConfigs { release { storeFile file(keyFile); storePassword System.getenv("CHOIR_KEYSTORE_PASSWORD"); keyAlias "choirloops"; keyPassword System.getenv("CHOIR_KEYSTORE_PASSWORD") } }
+        buildTypes { release { signingConfig signingConfigs.release } }
+    }
+}

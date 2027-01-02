@@ -5,13 +5,15 @@ import { Category, METERS, MeterId, meterOf } from "./theory";
 import { clampBpm } from "./grid";
 import { CREDITS } from "./credits";
 import { el } from "./dom";
-import { editCut, openFile } from "./addloop";
+import { addPacked, editCut, openFile } from "./addloop";
 import { loadOwn, removeOwn } from "./ownstore";
 
 function loadJson<T>(key: string, fallback: T): T { try { const v = localStorage.getItem("choirloops." + key); return v ? (JSON.parse(v) as T) : fallback; } catch { return fallback; } }
 function saveJson(key: string, value: unknown): boolean { try { localStorage.setItem("choirloops." + key, JSON.stringify(value)); return true; } catch { return false; } }
 
 interface SavedMix { name: string; meter: MeterId; bpm: number; loops: { id: string; volume: number }[] }
+/** Present only inside the Android app. */
+const android = (window as unknown as { ChoirApp?: { playing(on: boolean): void } }).ChoirApp;
 let player: LoopPlayer | null = null;
 const P = () => (player ??= new LoopPlayer());
 let feel: MeterId | "all" = "all"; let working = false;
@@ -127,6 +129,7 @@ async function saveMix() {
 // ---------- drawing ----------
 function sync() {
   const p = player, g = groove(), on = !!p?.isPlaying;
+  android?.playing(on);  // the Android app keeps the phone awake while sound plays
   playBtn.textContent = on ? "■ Stop" : "▶ Play"; nameEl.textContent = g?.name ?? (p?.layers.length ? "Your own mix" : "Choose a loop");
   aboutEl.textContent = p?.layers.length ? `${meterOf(p.meter).label}${g ? ` · ${g.kind === "own" ? "recorded at" : "made for"} ${Math.round(g.bpm)} beats per minute` : ""}` : "Tap any loop and it starts playing.";
   if (p?.layers.length) { bpmEl.textContent = String(Math.round(p.bpm)); bpmSlider.value = String(p.bpm); }
@@ -151,7 +154,10 @@ function renderSaved() {
     el("button", { class: "sm danger", textContent: "✕", ariaLabel: `Delete ${s.name}`, onclick: async () => { if ((await ask(`Delete "${s.name}"?`, "Delete")) !== null) { saved = saved.filter(x => x !== s); saveJson("mixes", saved); renderSaved(); } } })])) : [el("li", { class: "muted", textContent: "Set the speed and sounds you like, then save it for Sunday." })]));
 }
 renderFeel(); renderSaved(); sync();
-void loadOwn().then(() => { renderLib(); renderSaved(); }).catch(() => { /* storage blocked: added loops then last until the page is closed */ });
+void loadOwn().catch(() => { /* storage blocked: added loops then last until the page is closed */ }).then(async () => {
+  renderLib(); renderSaved(); if (!android && !(window as unknown as { choirPacked?: boolean }).choirPacked) return; // only private copies have loops packed inside
+  const done = loadJson<string[]>("packed", []); if (await addPacked(done, f => { done.push(f); saveJson("packed", done); })) renderLib();
+});
 
 document.addEventListener("keydown", ev => { const t = ev.target as HTMLElement; if (["INPUT", "BUTTON"].includes(t.tagName) || t.closest("dialog")) return; if (ev.code === "Space") { ev.preventDefault(); void toggle(); } });
 

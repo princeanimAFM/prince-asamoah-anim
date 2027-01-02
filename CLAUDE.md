@@ -59,7 +59,7 @@ notice and ask first. Built-in songs must be out of copyright (tune and words).
 
 From `choir-loops/` (percussion loops the church band plays along to; no melodic instruments and no drum kit sounds, the church has its own band and drummer; no accounts): `npm test`,
 `npm run typecheck` and `npm run build` must all pass before a commit. Saved mixes (localStorage) and loops
-people add themselves (IndexedDB) stay in their own browser and are never sent anywhere, so it holds no personal data. Sounds must be free to use and listed in `src/credits.ts`; never add Prince's guide recordings, they belong to someone else. Adding logins, sharing between devices or any server changes that: update the privacy notice and ask first.
+people add themselves (IndexedDB) stay in their own browser and are never sent anywhere, so it holds no personal data. Sounds must be free to use and listed in `src/credits.ts`; never add Prince's guide recordings, they belong to someone else. The Android app (`android/`, see README) must stay without internet permission; its signing key and any packed recordings stay out of the repo. Adding logins, sharing between devices or any server changes that: update the privacy notice and ask first.
 
 ## RMR Dev Works brand
 

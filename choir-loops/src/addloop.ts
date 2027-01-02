@@ -21,6 +21,22 @@ export async function openFile(file: File): Promise<{ ch: Float32Array[]; found:
   const { name, bpm } = nameFrom(file.name); return { name, ...fillBar(ch, analyse(ch, SAMPLE_RATE, bpm), SAMPLE_RATE) };
 }
 
+/** Loops packed inside a private copy of the Android app are added to "My own loops" the first time it opens. Returns how many were added. */
+export async function addPacked(done: string[], mark: (file: string) => void): Promise<number> {
+  const get = async (f: string) => { const r = await fetch("packed/" + f); if (!r.ok) throw new Error("Not packed"); return r; };
+  let list: { file: string; name: string }[]; try { list = await (await get("index.json")).json(); } catch { return 0; }
+  let n = 0;
+  for (const { file, name } of list) {
+    if (done.includes(file)) continue;                                         // already added once; if it was deleted since, leave it deleted
+    try {
+      const { ch, found } = await openFile(new File([await (await get(file)).blob()], file)), cut = tidy(found, ch[0].length, SAMPLE_RATE);
+      const kept = await addOwn({ id: newId(), name, meter: cut.meter, bars: cut.bars, bpm: bpmOf(cut, SAMPLE_RATE), createdAt: Date.now() }, cutLoop(ch, cut, SAMPLE_RATE)); n++; if (kept) mark(file);
+    } catch { /* this one couldn't be read: carry on with the rest */ }
+  }
+  return n;
+}
+const newId = () => "own-" + (crypto.randomUUID?.() ?? `${Date.now()}-${Math.floor(Math.random() * 1e9)}`);
+
 /** Shows the cut so it can be heard, corrected and saved. Resolves to the new loop's id, or null if cancelled. */
 export function editCut(p: LoopPlayer, { ch, found, name }: { ch: Float32Array[]; found: Found; name: string }): Promise<{ id: string; kept: boolean } | null> {
   return new Promise(done => {
@@ -57,7 +73,7 @@ export function editCut(p: LoopPlayer, { ch, found, name }: { ch: Float32Array[]
     }
     const changed = () => { draw(); if (playing) void sound(); };
     async function keep() {
-      if (saving || !ok(cut)) return; saving = true; save.disabled = true; playing = false; p.endPreview(); const id = "own-" + (crypto.randomUUID?.() ?? `${Date.now()}-${Math.floor(Math.random() * 1e9)}`);
+      if (saving || !ok(cut)) return; saving = true; save.disabled = true; playing = false; p.endPreview(); const id = newId();
       const kept = await addOwn({ id, name: field.value.trim().slice(0, 40) || "My loop", meter: cut.meter, bars: cut.bars, bpm: bpm(), createdAt: Date.now() }, cutLoop(ch, cut, SAMPLE_RATE)); result = { id, kept }; dlg.close();
     }
     const dlg = el("dialog", { class: "ask add", ariaLabel: "Add my own loop", oncancel: ev => { if (saving) ev.preventDefault(); }, onclose: () => { playing = false; p.endPreview(); removeEventListener("resize", draw); dlg.remove(); done(result); } }, [

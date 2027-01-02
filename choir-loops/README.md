@@ -37,3 +37,19 @@ npm test
 npm run typecheck
 npm run build     # static site in dist/
 ```
+
+## Android app
+
+`android/` wraps the built web app in an APK. It has no internet permission, keeps the screen on while a loop plays, and carries on when the phone locks.
+
+```
+npm run build
+cd android
+CHOIR_KEYSTORE=/path/choir-loops.jks CHOIR_KEYSTORE_PASSWORD=... gradle assembleRelease    # needs the Android SDK (ANDROID_HOME)
+```
+
+- **Keep the signing key safe and out of this repository.** An update signed with a different key won't install over the old app, and removing the old app
+  deletes the loops people added.
+- Raise `versionCode` in `app/build.gradle` for every new APK.
+- `CHOIR_PACKED=/folder` puts someone's own recordings inside a private APK (`/folder/packed/index.json`: `[{"file":"a.mp3","name":"A"}]`). Those belong to
+  other people: never commit them, and never share or publish such an APK without permission.
