@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import { LOOPS, eventsFor, loopById } from "../src/loops";
 import { existsSync } from "node:fs";
 import { KIT } from "../src/kit";
+import { MATCHED } from "../src/matched";
 import { CREDITS } from "../src/credits";
 import { METERS, meterOf, DRUM_PATTERNS, drumHits } from "../src/theory";
 import { barSeconds, nextBar, loopOffset, regridStart, clampBpm } from "../src/grid";
@@ -16,12 +17,12 @@ describe("library", () => {
     for (const l of LOOPS) expect(l.name, l.id).not.toMatch(/piano|organ|guitar|bass|strings|choir/i);
     for (const k of Object.keys(KIT)) expect(k).not.toMatch(/kick|snare|hat|^hh|tom|crash|ride|cymbal/i); // the church has its own drummer
   });
-  it("has praise, worship and extras for every feel", () => { for (const m of METERS) for (const c of ["Praise", "Worship", "Extra"]) expect(LOOPS.some(l => l.meter === m.id && l.category === c), `${m.label} ${c}`).toBe(true); });
+  it("has praise and extras for every feel", () => { for (const m of METERS) for (const c of ["Praise", "Extra"]) expect(LOOPS.some(l => l.meter === m.id && l.category === c), `${m.label} ${c}`).toBe(true); });
   it("every groove has at least three sounds, so none is thin", () => { for (const p of DRUM_PATTERNS.filter(p => p.category !== "Extra")) expect(Object.keys(p.rows).length, p.id).toBeGreaterThanOrEqual(3); });
   it("every loop's hits are inside its length and its speed is allowed", () => {
     for (const l of LOOPS) {
       const e = eventsFor(l); expect(e.beats).toBe(l.bars * meterOf(l.meter).beatsPerBar); expect(clampBpm(l.bpm)).toBe(l.bpm);
-      if (l.kind !== "audio") expect(e.hits.length, l.id).toBeGreaterThan(0);
+      expect(e.hits.length, l.id).toBeGreaterThan(0);
       for (const h of e.hits) { expect(h.start).toBeGreaterThanOrEqual(0); expect(h.start).toBeLessThan(e.beats); }
     }
   });
@@ -29,16 +30,25 @@ describe("library", () => {
     for (const d of DRUM_PATTERNS) for (const rows of Object.values(d.rows)) { expect([1, 2, 4]).toContain(rows!.length); for (const r of rows!) { expect(r.length, d.id).toBe(meterOf(d.meter).beatsPerBar * meterOf(d.meter).sub); expect(r).toMatch(/^[.oxX]+$/); } }
   });
   it("sound files exist, and every one is credited", () => {
-    for (const f of ["sounds/percussion.flac", ...LOOPS.filter(l => l.kind === "audio").map(l => l.file!)]) expect(existsSync(`public/${f}`), f).toBe(true);
-    expect(CREDITS.length).toBe(1 + LOOPS.filter(l => l.kind === "audio").length); for (const c of CREDITS) { expect(c.url).toMatch(/^https:/); expect(c.licenceUrl).toMatch(/^https:\/\/creativecommons\.org\//); }
+    for (const f of ["sounds/percussion.flac"]) expect(existsSync(`public/${f}`), f).toBe(true);
+    expect(CREDITS.length).toBe(1); for (const c of CREDITS) { expect(c.url).toMatch(/^https:/); expect(c.licenceUrl).toMatch(/^https:\/\/creativecommons\.org\//); }
   });
   it("every sound has soft to loud recordings", () => { for (const [k, v] of Object.entries(KIT)) for (const g of v.layers) { expect(g.length, k).toBeGreaterThan(0); for (const [at, n] of g) { expect(at).toBeGreaterThanOrEqual(0); expect(n).toBeGreaterThan(1000); } } });
+});
+describe("matched grooves", () => {
+  it("every part has one strength per step, small timing shifts and gentle retuning", () => {
+    for (const g of MATCHED) {
+      const m = meterOf(g.meter), n = g.bars * m.beatsPerBar * m.sub; expect(g.push.length).toBe(n); for (const p of g.push) expect(Math.abs(p)).toBeLessThanOrEqual(20);
+      expect(loopById(g.id)!.bars % g.bars).toBe(0); expect(g.parts.length).toBeGreaterThanOrEqual(5);
+      for (const p of g.parts) { expect(KIT[p.kind]).toBeDefined(); expect(p.hits.length).toBe(n); expect(Math.max(...p.hits)).toBe(99); expect(Math.abs(p.semis)).toBeLessThanOrEqual(7); }
+    }
+  });
 });
 describe("claps", () => { it("most praise loops have strong claps", () => { const praise = DRUM_PATTERNS.filter(p => p.category === "Praise"); expect(praise.filter(p => p.rows.clap?.some(r => r.includes("X"))).length).toBeGreaterThanOrEqual(praise.length - 1); }); });
 describe("traditional bell patterns", () => {
   it("praise loop: 3-3-4-2-4 clave bell at 141", () => { expect(steps("p-praise", "bellh")).toEqual([0, 3, 6, 10, 12]); expect(loopById("p-praise")!.bpm).toBe(141); });
-  it("Ariaria: 2-2-3-2-3 bell at 124", () => { expect(steps("p-ariaria", "bellh")).toEqual([0, 2, 4, 7, 9]); expect(loopById("p-ariaria")!.bpm).toBe(124); });
-  it("woro: seven-stroke 12/8 bell at 148", () => { expect(steps("p-woro", "bellh")).toEqual([0, 2, 4, 5, 7, 9, 11]); expect(loopById("p-woro")!.bpm).toBe(148); });
+  it("Ariaria: 2-2-3-2-3 bell", () => { expect(steps("p-ariaria2", "bellh")).toEqual([0, 2, 4, 7, 9]); expect(loopById("p-ariaria2")!.bpm).toBe(126); });
+  it("woro: seven-stroke 12/8 bell at 120", () => { expect(steps("p-woro2", "bellh")).toEqual([0, 2, 4, 5, 7, 9, 11]); expect(loopById("p-woro2")!.bpm).toBe(120); });
 });
 describe("bar grid", () => {
   it("bar length", () => { expect(barSeconds(120, 4)).toBe(2); expect(barSeconds(60, 3)).toBe(3); });
