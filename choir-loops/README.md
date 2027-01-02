@@ -47,7 +47,8 @@ npm run build     # static site in dist/
 
 ## Android app
 
-`android/` wraps the built web app in an APK. It has no internet permission, keeps the screen on while a loop plays, and carries on when the phone locks.
+`android/` wraps the built web app in an APK. It has no internet permission, keeps the screen on while a loop plays, carries on when the phone locks, and can be
+paused and started again from the lock screen or a headset button (`PlayService`).
 
 ```
 npm run build

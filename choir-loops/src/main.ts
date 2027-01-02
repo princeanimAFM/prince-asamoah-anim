@@ -15,9 +15,20 @@ function saveJson(key: string, value: unknown): boolean { try { localStorage.set
 
 interface SavedMix { name: string; meter: MeterId; bpm: number; loops: { id: string; volume: number }[] }
 /** Present only inside the Android app. */
-const android = (window as unknown as { ChoirApp?: { playing(on: boolean): void } }).ChoirApp;
+const android = (window as unknown as { ChoirApp?: { playing(on: boolean, name: string): void } }).ChoirApp;
+/** What Pause and Play on the lock screen do: the main player, or the pads while they are open. */
+let remote = { play: () => undefined as void, stop: () => undefined as void };
+(window as unknown as { choirControl: (on: boolean) => void }).choirControl = on => on ? remote.play() : remote.stop();
+let soundName = "";
+/** No name means "the same as before": the pads pausing, which Play can start again. */
+function soundIs(on: boolean, name: string, play: () => void, stop: () => void) {
+  if (name) { remote = { play, stop }; soundName = name; } else name = soundName;
+  // the Android app stays awake by itself; on a web page a quiet file does the same job
+  if (android) android.playing(on, name); else if (on) stayAwake(name, () => remote.play(), () => remote.stop()); else letSleep();
+}
 let player: LoopPlayer | null = null;
 const P = () => (player ??= new LoopPlayer());
+let halted = false; // Pause was pressed on the lock screen while a loop was still getting ready
 let feel: MeterId | "all" = "all"; let working = false;
 // Saved mixes stay in the browser. Ones whose loop no longer exists are kept but not listed (usable).
 const allSaved: SavedMix[] = loadJson<SavedMix[]>("mixes", []);
@@ -92,11 +103,12 @@ async function work(job: () => Promise<void>) {
   try { await job(); } catch { tell("Sorry, that loop could not be made."); } finally { clearTimeout(t); hideBusy(); working = false; sync(); }
 }
 async function load(m: { meter: MeterId; bpm: number; loops: { id: string; volume?: number }[] }) {
+  halted = false;
   await work(async () => {
     const p = P(); p.stop(); p.clear(); p.setMeter(m.meter); p.bpm = Math.min(180, Math.max(40, m.bpm)); // not rounded, so a recording plays exactly at its own speed
    
     for (const l of m.loops) { if (!loopById(l.id)) continue; await p.add(l.id); const layer = p.layers.find(x => x.loop.id === l.id); if (layer && typeof l.volume === "number") layer.volume = Math.min(1.2, Math.max(0, l.volume)); }
-    p.applyGains(); if (p.layers.length) await p.play();
+    p.applyGains(); if (p.layers.length && !halted) await p.play();
   });
 }
 /** Tap a loop: it replaces the current one at its own speed. Added sounds stay if the feel is the same. */
@@ -114,9 +126,8 @@ async function addMine(file: File) {
 }
 /** The pads: make a loop, or change one made there before. */
 async function makeLoop(l?: Loop) {
-  if (working) return; working = true; P().stop(); sync(); const t = setTimeout(() => showBusy("Getting the pads ready…"), 250); const pattern = l && ownPattern(l.id); let made;
-  const awake = (on: boolean, name: string, play: () => void, stop: () => void) => { if (android) android.playing(on); else if (on) stayAwake(name, play, stop); else letSleep(); };
-  try { const open = openPads({ ask, tell, load: loadJson, save: saveJson, awake }, l && pattern ? { id: l.id, name: l.name, pattern } : undefined, () => { clearTimeout(t); hideBusy(); }); made = await open; }
+  if (working) return; working = true; P().stop(); sync(); android?.playing(false, ""); const t = setTimeout(() => showBusy("Getting the pads ready…"), 250); const pattern = l && ownPattern(l.id); let made;
+  try { const open = openPads({ ask, tell, load: loadJson, save: saveJson, awake: soundIs }, l && pattern ? { id: l.id, name: l.name, pattern } : undefined, () => { clearTimeout(t); hideBusy(); }); made = await open; }
   catch (e) { tell(`Sorry, the pads could not be opened. (${e instanceof Error ? `${e.name}: ${e.message}`.slice(0, 160) : "unknown reason"})`); } finally { clearTimeout(t); hideBusy(); working = false; }
   sync(); if (!made) return; P().forget(made.id); P().remove(made.id); const fresh = loopById(made.id);
   // saved mixes that use it follow its feel, without added sounds that no longer fit
@@ -144,8 +155,8 @@ async function saveMix() {
 // ---------- drawing ----------
 function sync() {
   const p = player, g = groove(), on = !!p?.isPlaying;
-  // the Android app stays awake by itself; on a web page a quiet file does the same job
-  if (android) android.playing(on); else if (on) stayAwake(g?.name ?? "Your own mix", () => { if (!P().isPlaying && !working && !document.querySelector("dialog")) void toggle(); }, () => { if (P().isPlaying) void toggle(); }); else letSleep();
+  soundIs(on, g?.name ?? "Your own mix", () => { halted = false; if (!P().isPlaying && !working && P().layers.length && !document.querySelector("dialog.add, dialog.padscreen")) void toggle(); }, () => { halted = true; P().stop(); sync(); });
+  if (!p?.layers.length) android?.playing(false, "");                          // nothing to start again: take it off the lock screen
   playBtn.textContent = on ? "■ Stop" : "▶ Play"; nameEl.textContent = g?.name ?? (p?.layers.length ? "Your own mix" : "Choose a loop");
   aboutEl.textContent = p?.layers.length ? `${meterOf(p.meter).label}${g ? ` · ${g.kind === "own" && !ownPattern(g.id) ? "recorded at" : "made for"} ${Math.round(g.bpm)} beats per minute` : ""}` : "Tap any loop and it starts playing.";
   if (p?.layers.length) { bpmEl.textContent = String(Math.round(p.bpm)); bpmSlider.value = String(p.bpm); }

@@ -35,6 +35,8 @@ public class MainActivity extends Activity {
     private WebView web;
     private ValueCallback<Uri[]> picking;
     private boolean playing;
+    private String title = "";
+    private final PlayService.Control control = this::press;
     private static long lastLoss = -60_000;
 
     @Override protected void onCreate(Bundle state) {
@@ -52,6 +54,7 @@ public class MainActivity extends Activity {
         web.setWebViewClient(new Client());
         web.setWebChromeClient(new Chooser());
         setContentView(web);
+        PlayService.control(control);
         if (tooOld()) new AlertDialog.Builder(this).setMessage("This phone's system browser is too old for Choir Loops. Open the Play Store, update \"Android System WebView\" and \"Chrome\", then open this app again.").setPositiveButton("OK", null).show();
         web.loadUrl("https://" + HOST + "/index.html");
     }
@@ -62,28 +65,38 @@ public class MainActivity extends Activity {
         try { return p != null && Integer.parseInt(p.versionName.split("\\.")[0]) < 94; } catch (RuntimeException e) { return false; }
     }
 
-    /** The web app says when sound starts and stops. */
+    /** The web app says when sound starts and stops, and what it is. */
     private class Bridge {
-        @JavascriptInterface public void playing(boolean on) { runOnUiThread(() -> { if (web != null && !isDestroyed()) setPlaying(on); }); }
+        @JavascriptInterface public void playing(boolean on, String name) {
+            String title = name == null ? "" : name.substring(0, Math.min(60, name.length()));
+            runOnUiThread(() -> { if (web != null && !isDestroyed()) setPlaying(on, title); });
+        }
     }
 
-    private void setPlaying(boolean on) {
-        if (on == playing) return;
+    private void setPlaying(boolean on, String name) {
+        if (on == playing && name.equals(title)) return;
         playing = on;
-        if (on) {
-            getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-            try { PlayService.start(this); } catch (IllegalStateException e) { /* started from the background: it still plays while the screen is on */ }
-        } else {
-            getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-            PlayService.stop(this);
-        }
+        title = name;
+        if (on) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        if (!on && name.isEmpty()) { PlayService.end(control); return; }     // nothing to start again
+        try { PlayService.update(this, on, name); } catch (IllegalStateException e) { /* started from the background: it still plays while the screen is on */ }
+    }
+
+    /** Pause and Play on the lock screen. */
+    private void press(boolean on) { if (web != null) web.evaluateJavascript("window.choirControl && window.choirControl(" + on + ")", null); }
+
+    /** The page is going away: nothing can play or be started again. */
+    private void silence() {
+        playing = false;
+        getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        PlayService.end(control);
     }
 
     private class Client extends WebViewClient {
         /** If the system closes the page (very low memory), start again instead of crashing. Stored loops are kept. Twice in a row: give up. */
         @Override public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) {
-            setPlaying(false);
             if (v != web) return true;
+            silence();
             ((ViewGroup) web.getParent()).removeView(web);
             web.destroy();
             web = null;
@@ -140,7 +153,7 @@ public class MainActivity extends Activity {
     @Override public void onBackPressed() { moveTaskToBack(true); }
 
     @Override protected void onDestroy() {
-        setPlaying(false);
+        silence();
         if (web != null) web.destroy();
         web = null;
         super.onDestroy();

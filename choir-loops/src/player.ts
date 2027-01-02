@@ -86,15 +86,16 @@ export class LoopPlayer {
     try { old.stop(); } catch { /* already stopped */ }
   }
 
+  private turn = 0;                                          // goes up with every Play and Stop, so an older one that was waiting gives way
   async play() {
-    if (this.playing) return; await this.ctx.resume();
+    if (this.playing) return; const turn = ++this.turn; await this.ctx.resume(); if (this.playing || turn !== this.turn) return;
     const bar = this.barSec; let start = this.ctx.currentTime + 0.1;
     if (this.countIn) { const beat = 60 / this.bpm, m = meterOf(this.meter); for (let i = 0; i < m.beatsPerBar; i++) this.tick(start + i * beat, i === 0); start += m.beatsPerBar * beat; }
     this.t0 = start; this.gridBar = bar; this.playing = true;
     for (const l of this.layers) { l.source = null; this.startLayer(l); }
   }
   private tick(t: number, accent: boolean) { const o = this.ctx.createOscillator(), g = this.ctx.createGain(); o.type = "square"; o.frequency.value = accent ? 1600 : 1100; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.2, t + 0.002); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.05); o.connect(g).connect(this.master); o.start(t); o.stop(t + 0.08); }
-  stop() { for (const l of this.layers) this.stopLayer(l); this.playing = false; }
+  stop() { this.turn++; for (const l of this.layers) this.stopLayer(l); this.playing = false; }
 
   /** Change tempo: re-make every layer, then carry on from the same place in the music. */
   async retune(bpm: number, onProgress?: (d: number, t: number) => void) {
