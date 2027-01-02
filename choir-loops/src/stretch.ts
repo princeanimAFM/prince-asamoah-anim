@@ -76,3 +76,23 @@ export function stretchDrums(src: Float32Array[], outLen: number, sampleRate = 4
   });
   return out;
 }
+
+/** Plays a loop slightly faster or slower the way a record player would, treating it as circular. Nothing is cut or glued, so it stays completely clean. */
+export function varispeed(src: Float32Array[], outLen: number): Float32Array[] {
+  const Ls = src[0].length, r = Ls / outLen, T = 16, cut = Math.min(1, 1 / r), Q = 512, tab = new Float32Array((2 * T + 1) * Q + 2);
+  for (let i = 0; i < tab.length; i++) { const x = i / Q - T, w = Math.abs(x) >= T ? 0 : 0.42 + 0.5 * Math.cos(Math.PI * x / T) + 0.08 * Math.cos(2 * Math.PI * x / T); tab[i] = w * (x === 0 ? cut : Math.sin(Math.PI * x * cut) / (Math.PI * x)); }
+  return src.map(c => {
+    const pad = new Float32Array(Ls + 2 * T + 2); for (let i = 0; i < pad.length; i++) pad[i] = c[(((i - T) % Ls) + Ls) % Ls];
+    const o = new Float32Array(outLen);
+    for (let i = 0; i < outLen; i++) { const x = i * r, k = Math.floor(x), f = x - k; let s = 0; for (let m = -T + 1; m <= T; m++) { const q = (m - f + T) * Q, a = q | 0, u = q - a; s += pad[k + m + T] * (tab[a] + (tab[a + 1] - tab[a]) * u); } o[i] = s; }
+    return o;
+  });
+}
+/** How much of a speed change may come from a small change of pitch: 6% is one semitone, which drums carry without anyone noticing. */
+const EASY = 1.06;
+/** Changes the speed of a recording with as little processing as possible: small changes are completely clean, and only what is beyond them is stretched. */
+export function changeSpeed(src: Float32Array[], outLen: number, rate = 44100): Float32Array[] {
+  const Ls = src[0].length; if (outLen === Ls) return src;
+  const r = outLen / Ls, easy = Math.min(EASY, Math.max(1 / EASY, r)), rest = Math.round(outLen / easy);
+  return varispeed(Math.abs(r - easy) < 1e-9 ? src : stretchDrums(src, rest, rate), outLen);
+}

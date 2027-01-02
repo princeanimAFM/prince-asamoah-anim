@@ -15,7 +15,7 @@ export class LoopPlayer {
   ctx = new AudioContext({ sampleRate: SAMPLE_RATE });
   layers: Layer[] = [];
   meter: MeterId = "44"; bpm = 80; countIn = false;
-  private master = this.ctx.createGain(); private dry = this.ctx.createGain(); private wet = this.ctx.createGain(); private verb = this.ctx.createConvolver();
+  private master = this.ctx.createGain(); private dry = this.ctx.createGain(); private wet = this.ctx.createGain(); private own = this.ctx.createGain(); private verb = this.ctx.createConvolver();
   private cache = new Map<string, AudioBuffer>();
   private playing = false; private t0 = 0; private gridBar = 1; // bar length the current grid was started with
   private version = 0;
@@ -25,14 +25,27 @@ export class LoopPlayer {
     // a safety limiter: several sounds together get held back instead of distorting
     const limit = this.ctx.createDynamicsCompressor(); limit.threshold.value = -4; limit.knee.value = 3; limit.ratio.value = 20; limit.attack.value = 0.002; limit.release.value = 0.12; limit.connect(this.ctx.destination);
     this.master.connect(this.dry).connect(limit); this.master.connect(this.verb).connect(this.wet).connect(limit);
-    this.wet.gain.value = 0.12; this.master.gain.value = 0.85;
+    // people's own recordings go straight to the speaker: no limiter, no echo unless they ask for it
+    this.own.connect(this.ctx.destination); this.own.connect(this.verb);
+    this.setEcho(0); this.setMaster(1);
+    // phones pause sound for a call, an alarm or another app, and don't always start it again: while a loop should be playing, keep asking
+    const back = () => { if (this.playing && this.ctx.state !== "running") void this.ctx.resume().catch(() => undefined); };
+    this.ctx.addEventListener("statechange", back); setInterval(back, 1500);
+    if (typeof document !== "undefined") document.addEventListener("visibilitychange", back);
   }
   get isPlaying() { return this.playing; }
   get barSec() { return barSeconds(this.bpm, meterOf(this.meter).beatsPerBar); }
   /** How far through the grid we are, in bars (fractional). */
   positionBars(): number { return this.playing ? Math.max(0, (this.ctx.currentTime - this.t0) / this.gridBar) : 0; }
-  setMaster(v: number) { this.master.gain.value = v; }
-  setEcho(v: number) { this.wet.gain.value = v; this.dry.gain.value = 1 - v * 0.3; }
+  private volume = 1; private echo = 0;
+  setMaster(v: number) { this.volume = v; this.balance(); }
+  setEcho(v: number) { this.echo = v; this.wet.gain.value = v; this.dry.gain.value = 1 - v * 0.3; this.balance(); }
+  /** A recording on its own plays at its full, original level. With sounds or echo on top, everything steps back a little so nothing distorts. */
+  private balance() {
+    const alone = this.layers.length < 2 && this.echo === 0, room = alone ? 1 : 0.75, mine = this.layers.find(l => l.loop.kind === "own"), t = this.ctx.currentTime;
+    // the level slider can go past 100%: on its own, that would push a full recording into distortion
+    this.own.gain.setTargetAtTime((this.volume * room) / (alone ? Math.max(1, mine?.volume ?? 1) : 1), t, 0.03); this.master.gain.setTargetAtTime(this.volume * 0.85 * (mine ? room : 1), t, 0.03);
+  }
 
   private async bufferFor(loop: Loop): Promise<AudioBuffer> {
     const key = `${loop.id}|${this.bpm}`; let b = this.cache.get(key);
@@ -41,12 +54,12 @@ export class LoopPlayer {
       let held = 0; for (const x of this.cache.values()) held += x.length; for (const [k, x] of this.cache) { if (held < 120 * SAMPLE_RATE || k === key) break; held -= x.length; this.cache.delete(k); } }
     return b;
   }
-  applyGains() { for (const l of this.layers) l.gain.gain.setTargetAtTime(l.volume, this.ctx.currentTime, 0.02); }
+  applyGains() { this.balance(); for (const l of this.layers) l.gain.gain.setTargetAtTime(l.volume, this.ctx.currentTime, 0.02); }
 
   async add(loopId: string): Promise<boolean> {
     const loop = loopById(loopId); if (!loop || this.layers.some(l => l.loop.id === loopId)) return false;
-    const gain = this.ctx.createGain(), analyser = this.ctx.createAnalyser(); analyser.fftSize = 256; gain.connect(analyser); gain.connect(this.master);
-    const layer: Layer = { loop, volume: loop.category === "Extra" ? 0.6 : 0.9, gain, analyser, buffer: null, source: null };
+    const gain = this.ctx.createGain(), analyser = this.ctx.createAnalyser(); analyser.fftSize = 256; gain.connect(analyser); gain.connect(loop.kind === "own" ? this.own : this.master);
+    const layer: Layer = { loop, volume: loop.kind === "own" ? 1 : loop.category === "Extra" ? 0.6 : 0.9, gain, analyser, buffer: null, source: null };
     this.layers.push(layer); this.applyGains();
     layer.buffer = await this.bufferFor(loop);
     if (this.playing) this.startLayer(layer);
@@ -88,7 +101,7 @@ export class LoopPlayer {
     for (const l of this.layers) { bufs.push(await this.bufferFor(l.loop)); onProgress?.(++done, this.layers.length); if (token !== this.version) return; }
     if (token !== this.version) return;
     this.layers.forEach((l, i) => { l.buffer = bufs[i]; });
-    if (was) {
+    if (was && this.playing) {                              // it may have been stopped from the lock screen meanwhile
       for (const l of this.layers) this.stopLayer(l);
       this.t0 = regridStart(this.ctx.currentTime + 0.05, pos, this.barSec); this.gridBar = this.barSec;
       for (const l of this.layers) this.startLayer(l, true);
@@ -96,7 +109,7 @@ export class LoopPlayer {
   }
   private sample: AudioBufferSourceNode | null = null;
   /** Loops a sound on its own, for trying out a cut before saving it. */
-  async preview(b: AudioBuffer) { this.stop(); this.endPreview(); await this.ctx.resume(); this.endPreview(); const s = this.ctx.createBufferSource(); s.buffer = b; s.loop = true; s.connect(this.master); s.start(); this.sample = s; }
+  async preview(b: AudioBuffer) { this.stop(); this.endPreview(); await this.ctx.resume(); this.endPreview(); const s = this.ctx.createBufferSource(); s.buffer = b; s.loop = true; s.connect(this.own); s.start(); this.sample = s; }
   endPreview() { const s = this.sample; this.sample = null; if (s) { s.stop(); s.disconnect(); } }
   /** Change feel (meter): only allowed when no layers are loaded. */
   setMeter(m: MeterId) { this.meter = m; this.cache.clear(); }

@@ -24,7 +24,8 @@ export const ownLoops = (): readonly OwnLoop[] => known;
 export async function loadOwn(): Promise<void> { const all = await tx<OwnLoop[]>("readonly", t => t.objectStore("loops").getAll() as IDBRequest<OwnLoop[]>); known = [...known, ...all.filter(valid).sort((a, b) => b.createdAt - a.createdAt)]; }
 /** Resolves to false if it could not be kept on this device (it still works until the page is closed). */
 export async function addOwn(loop: OwnLoop, ch: Float32Array[]): Promise<boolean> {
-  const audio: OwnAudio = { id: loop.id, ch: ch.map(c => Int16Array.from(c, v => Math.round(Math.max(-1, Math.min(1, v)) * 32767))) }; let kept = true;
+  let peak = 1; for (const c of ch) for (const v of c) peak = Math.max(peak, Math.abs(v));   // loud mp3s can go a touch over the top: scale, never clip
+  const audio: OwnAudio = { id: loop.id, ch: ch.map(c => Int16Array.from(c, v => Math.round(v / peak * 32767))) }; let kept = true;
   try { await tx<void>("readwrite", t => { t.objectStore("loops").put(loop); t.objectStore("audio").put(audio); }); void navigator.storage?.persist?.().catch(() => false); } catch { kept = false; memory.set(loop.id, audio); }
   known = [loop, ...known]; return kept;
 }

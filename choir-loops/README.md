@@ -9,6 +9,7 @@ Keep it that way when adding loops.
 - **Add a sound** on top (shaker, claps, tambourine, bell, hand drums, bongos, cowbell, click), with a level for each.
 - **Add my own loop**: choose a recording (mp3, m4a, wav). The app finds the speed, the feel and where it repeats, cuts it so it goes round without a
   trip, and plays the actual recording, slower or faster. Every guess can be corrected on the screen. Kept in this browser only (IndexedDB).
+- **Plays with the screen off**: `src/awake.ts` on the web page, `PlayService` in the Android app.
 - **Saved mixes**: save a loop with its speed and added sounds. Saved in this browser only.
 
 No accounts, no tracking, and nothing is uploaded: recordings people add never leave their device. They are responsible for having permission to use them.

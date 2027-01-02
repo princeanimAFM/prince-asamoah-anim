@@ -4,7 +4,7 @@ import { DrumKind, meterOf } from "./theory";
 import { barSeconds } from "./grid";
 import { MATCHED } from "./matched";
 import { ownAudio } from "./ownstore";
-import { stretchDrums } from "./stretch";
+import { changeSpeed } from "./stretch";
 
 export const SAMPLE_RATE = 44100;
 const TAIL = 2.5; // seconds of ring-out that gets folded back onto the start so loops join seamlessly
@@ -45,14 +45,13 @@ function toned(d: Float32Array, curve: [number, number][]): Float32Array {
   return o;
 }
 
-/** Someone's own recording. At its own speed it plays exactly as recorded; only the volume is matched to the other loops, without squashing it. */
+/** Someone's own recording. At its own speed it is played back untouched, sample for sample; only a very quiet recording is turned up. */
 export function renderOwn(src: Float32Array[], N: number): AudioBuffer {
-  const len = src[0].length, r = N / len; let sum = 0, peak = 1e-9; for (const d of src) for (const v of d) { sum += v * v; peak = Math.max(peak, Math.abs(v)); }
-  const g = Math.min(0.17 / Math.sqrt(sum / (src.length * len) + 1e-12), 0.95 / peak);
-  // a few samples' difference (from rounding the speed) is spread evenly, which nobody can hear; anything more keeps every hit intact
-  const ch = N === len ? src : Math.abs(r - 1) < 0.004 ? src.map(c => Float32Array.from({ length: N }, (_, i) => { const x = i / r, k = Math.floor(x); return c[k % len] * (1 - x + k) + c[(k + 1) % len] * (x - k); })) : stretchDrums(src, N, SAMPLE_RATE);
-  const buf = new AudioBuffer({ length: N, numberOfChannels: ch.length, sampleRate: SAMPLE_RATE });
-  ch.forEach((d, c) => buf.copyToChannel(d.map(v => Math.max(-1, Math.min(1, v * g))) as Float32Array<ArrayBuffer>, c)); return buf;
+  const len = src[0].length; let sum = 0, peak = 1e-9; for (const d of src) for (const v of d) { sum += v * v; peak = Math.max(peak, Math.abs(v)); }
+  const g = peak >= 0.5 ? 1 : Math.min(0.95 / peak, Math.max(1, 0.17 / Math.sqrt(sum / (src.length * len) + 1e-12)));
+  const ch = changeSpeed(src, N, SAMPLE_RATE); let top = 1; for (const d of ch) for (const v of d) top = Math.max(top, Math.abs(v * g)); // a speed change can nudge a full recording just over the top
+  const k = g / top, buf = new AudioBuffer({ length: N, numberOfChannels: ch.length, sampleRate: SAMPLE_RATE });
+  ch.forEach((d, c) => buf.copyToChannel((k === 1 ? d : d.map(v => v * k)) as Float32Array<ArrayBuffer>, c)); return buf;
 }
 
 /** Renders one loop at a tempo into a seamlessly looping stereo buffer. */

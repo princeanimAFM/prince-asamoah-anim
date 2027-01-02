@@ -5,6 +5,7 @@ import { Category, METERS, MeterId, meterOf } from "./theory";
 import { clampBpm } from "./grid";
 import { CREDITS } from "./credits";
 import { el } from "./dom";
+import { letSleep, prepare, stayAwake } from "./awake";
 import { addPacked, editCut, openFile } from "./addloop";
 import { loadOwn, removeOwn } from "./ownstore";
 
@@ -42,7 +43,7 @@ function ask(text: string, ok: string, opts: { input?: boolean; cancel?: boolean
 const tell = (text: string) => void ask(text, "OK", { cancel: false });
 // phones only allow sound that starts from a tap, so wake the audio on the first touch
 document.addEventListener("pointerup", () => { const c = P().ctx; if (c.state !== "running") void c.resume(); });
-document.addEventListener("click", () => { const c = P().ctx; if (c.state !== "running") void c.resume(); });
+document.addEventListener("click", () => { if (!android) prepare(); const c = P().ctx; if (c.state !== "running") void c.resume(); });
 
 const GROUPS: { cat: Category; title: string }[] = [{ cat: "Praise", title: "Praise" }, { cat: "Worship", title: "Worship" }];
 const nameEl = el("h2", { class: "now", textContent: "Choose a loop" }); const aboutEl = el("p", { class: "muted", style: "margin:.2rem 0 1.4rem", textContent: "Tap any loop and it starts playing." });
@@ -51,8 +52,8 @@ const playBtn = el("button", { class: "primary play", textContent: "▶ Play", o
 const bpmSlider = el("input", { type: "range", min: "40", max: "180", value: "100", ariaLabel: "Speed in beats per minute", oninput: () => { bpmEl.textContent = bpmSlider.value; }, onchange: () => void setSpeed(Number(bpmSlider.value)) });
 const resetBtn = el("button", { textContent: "Original speed", onclick: () => { const g = groove(); if (g) void setSpeed(g.bpm, true); } });
 const countIn = el("input", { type: "checkbox", onchange: () => { P().countIn = countIn.checked; } });
-const echo = el("input", { type: "range", min: "0", max: "60", value: "12", oninput: () => P().setEcho(Number(echo.value) / 100) });
-const vol = el("input", { type: "range", min: "0", max: "100", value: "85", oninput: () => P().setMaster(Number(vol.value) / 100) });
+const echo = el("input", { type: "range", min: "0", max: "60", value: "0", oninput: () => P().setEcho(Number(echo.value) / 100) });
+const vol = el("input", { type: "range", min: "0", max: "100", value: "100", oninput: () => P().setMaster(Number(vol.value) / 100) });
 const extrasEl = el("div", { class: "chips", role: "group", ariaLabel: "Add a sound" }); const levelsEl = el("div", { class: "levels" });
 const feelEl = el("div", { class: "chips", role: "group", ariaLabel: "Feel" }); const libEl = el("div", {}); const ownEl = el("div", { class: "grooves" }); const savedEl = el("ul", { class: "list" });
 const picker = el("input", { type: "file", accept: "audio/*,.mp3,.m4a,.wav,.aac,.ogg,.flac,.mp4", hidden: true, ariaLabel: "Choose a recording", onchange: () => { const f = picker.files?.[0]; picker.value = ""; if (f) void addMine(f); } });
@@ -129,7 +130,8 @@ async function saveMix() {
 // ---------- drawing ----------
 function sync() {
   const p = player, g = groove(), on = !!p?.isPlaying;
-  android?.playing(on);  // the Android app keeps the phone awake while sound plays
+  // the Android app stays awake by itself; on a web page a quiet file does the same job
+  if (android) android.playing(on); else if (on) stayAwake(g?.name ?? "Your own mix", () => { if (!P().isPlaying && !working && !document.querySelector("dialog")) void toggle(); }, () => { if (P().isPlaying) void toggle(); }); else letSleep();
   playBtn.textContent = on ? "■ Stop" : "▶ Play"; nameEl.textContent = g?.name ?? (p?.layers.length ? "Your own mix" : "Choose a loop");
   aboutEl.textContent = p?.layers.length ? `${meterOf(p.meter).label}${g ? ` · ${g.kind === "own" ? "recorded at" : "made for"} ${Math.round(g.bpm)} beats per minute` : ""}` : "Tap any loop and it starts playing.";
   if (p?.layers.length) { bpmEl.textContent = String(Math.round(p.bpm)); bpmSlider.value = String(p.bpm); }

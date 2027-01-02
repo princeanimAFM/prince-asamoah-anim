@@ -1,6 +1,9 @@
 import { describe, it, expect } from "vitest";
 import { analyse, bpmOf, checkFile, cutLoop, fillBar, MAX_FILE_BYTES, nameFrom, tidy } from "../src/own";
 
+import { changeSpeed } from "../src/stretch";
+import { quietWav } from "../src/awake";
+
 const sr = 44100;
 /** A made-up percussion recording: step = seconds per step, rows of hits [step, pitch, strength], with a little noise and room before the start. */
 function play(step: number, steps: number, hits: [number, number, number][], secs: number, lead = 0, noise = 0.004): Float32Array {
@@ -39,3 +42,11 @@ describe("files", () => {
   });
   it("reads a name and a speed from the file name", () => { expect(nameFrom("Woro_Praise 128bpm.wav")).toEqual({ name: "Woro Praise 128bpm", bpm: 128 }); expect(nameFrom("loop 999 bpm.mp3").bpm).toBeNull(); expect(nameFrom(".mp3").name).toBe("My loop"); });
 });
+describe("changing the speed", () => {
+  it("leaves a recording untouched at its own speed", () => { const x = play(.125, 16, CLAVE, 2); expect(changeSpeed([x], x.length)[0]).toBe(x); });
+  it("keeps a pure tone pure, with no clicks at the join", () => {
+    const n = 44100, x = Float32Array.from({ length: n }, (_, i) => 0.5 * Math.sin(2 * Math.PI * 3000 * i / n));
+    for (const m of [42000, 46200]) { const o = changeSpeed([x], m)[0]; expect(o.length).toBe(m); let e = 0; for (let i = 0; i < m; i++) e = Math.max(e, Math.abs(o[i] - 0.5 * Math.sin(2 * Math.PI * 3000 * i / m))); expect(e).toBeLessThan(0.002); }
+  });
+});
+describe("staying awake", () => { it("the quiet file is a real WAV nobody can hear", () => { const b = quietWav(2, 8000), v = new DataView(b.buffer); expect(String.fromCharCode(...b.subarray(0, 4))).toBe("RIFF"); expect(v.getUint32(40, true)).toBe(b.length - 44); for (let i = 44; i < b.length; i += 2) expect(v.getInt16(i, true)).toBeLessThanOrEqual(1); }); });

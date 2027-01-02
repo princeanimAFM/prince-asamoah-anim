@@ -7,8 +7,11 @@ import android.content.Intent;
 import android.content.pm.PackageInfo;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.SystemClock;
+import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
+import android.webkit.RenderProcessGoneDetail;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
@@ -16,6 +19,7 @@ import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.Toast;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.util.Collections;
@@ -31,6 +35,7 @@ public class MainActivity extends Activity {
     private WebView web;
     private ValueCallback<Uri[]> picking;
     private boolean playing;
+    private static long lastLoss = -60_000;
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -42,6 +47,7 @@ public class MainActivity extends Activity {
         s.setAllowFileAccess(false);
         s.setAllowContentAccess(true);                                      // only to read the recording the person picks
         s.setMediaPlaybackRequiresUserGesture(false);
+        web.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, false); // the page makes the sound, so it must not be put aside when the screen is off
         web.addJavascriptInterface(new Bridge(), "ChoirApp");
         web.setWebViewClient(new Client());
         web.setWebChromeClient(new Chooser());
@@ -58,7 +64,7 @@ public class MainActivity extends Activity {
 
     /** The web app says when sound starts and stops. */
     private class Bridge {
-        @JavascriptInterface public void playing(boolean on) { runOnUiThread(() -> setPlaying(on)); }
+        @JavascriptInterface public void playing(boolean on) { runOnUiThread(() -> { if (web != null && !isDestroyed()) setPlaying(on); }); }
     }
 
     private void setPlaying(boolean on) {
@@ -74,6 +80,19 @@ public class MainActivity extends Activity {
     }
 
     private class Client extends WebViewClient {
+        /** If the system closes the page (very low memory), start again instead of crashing. Stored loops are kept. Twice in a row: give up. */
+        @Override public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) {
+            setPlaying(false);
+            if (v != web) return true;
+            ((ViewGroup) web.getParent()).removeView(web);
+            web.destroy();
+            web = null;
+            boolean again = SystemClock.elapsedRealtime() - lastLoss < 60_000;
+            lastLoss = SystemClock.elapsedRealtime();
+            if (again) { Toast.makeText(MainActivity.this, "Choir Loops had to close. Close some other apps and open it again.", Toast.LENGTH_LONG).show(); finish(); } else recreate();
+            return true;
+        }
+
         @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
             Uri u = r.getUrl();
             if (!"https".equals(u.getScheme())) return null;                // blob: and data: are handled by the page itself
@@ -122,7 +141,8 @@ public class MainActivity extends Activity {
 
     @Override protected void onDestroy() {
         setPlaying(false);
-        web.destroy();
+        if (web != null) web.destroy();
+        web = null;
         super.onDestroy();
     }
 }
