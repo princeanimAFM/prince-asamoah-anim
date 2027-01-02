@@ -18,7 +18,7 @@ export type DrumKind = keyof typeof KIT;
 export interface Hit { kind: DrumKind; start: number; vel: number; gain?: number; semis?: number; late?: number } // the last three are only set on matched grooves
 
 /** Patterns: a string per sound per bar. One char per step; '.' rest, 'o' ghost, 'x' normal, 'X' accent. */
-export type Category = "Praise" | "Worship" | "Extra";
+export type Category = "Praise" | "Worship" | "Extra" | "Own";
 export interface DrumPattern { id: string; name: string; meter: MeterId; category: Category; bpm: number; rows: Partial<Record<DrumKind, string[]>> }
 const P = (id: string, name: string, meter: MeterId, category: Category, bpm: number, rows: DrumPattern["rows"]): DrumPattern => ({ id, name, meter, category, bpm, rows });
 const CLAVE = "X..x..x...x.x...", BELL7 = "X.x.xx.x.x.x", BELL5 = "X.x.X..x.x..", ROLL = "XoxoXoxoXoxoXoxo", ROLL12 = "XoxXoxXoxXox";

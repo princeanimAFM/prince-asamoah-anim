@@ -3,6 +3,8 @@ import { KIT } from "./kit";
 import { DrumKind, meterOf } from "./theory";
 import { barSeconds } from "./grid";
 import { MATCHED } from "./matched";
+import { ownAudio } from "./ownstore";
+import { stretchDrums } from "./stretch";
 
 export const SAMPLE_RATE = 44100;
 const TAIL = 2.5; // seconds of ring-out that gets folded back onto the start so loops join seamlessly
@@ -43,9 +45,20 @@ function toned(d: Float32Array, curve: [number, number][]): Float32Array {
   return o;
 }
 
+/** Someone's own recording. At its own speed it plays exactly as recorded; only the volume is matched to the other loops, without squashing it. */
+export function renderOwn(src: Float32Array[], N: number): AudioBuffer {
+  const len = src[0].length, r = N / len; let sum = 0, peak = 1e-9; for (const d of src) for (const v of d) { sum += v * v; peak = Math.max(peak, Math.abs(v)); }
+  const g = Math.min(0.17 / Math.sqrt(sum / (src.length * len) + 1e-12), 0.95 / peak);
+  // a few samples' difference (from rounding the speed) is spread evenly, which nobody can hear; anything more keeps every hit intact
+  const ch = N === len ? src : Math.abs(r - 1) < 0.004 ? src.map(c => Float32Array.from({ length: N }, (_, i) => { const x = i / r, k = Math.floor(x); return c[k % len] * (1 - x + k) + c[(k + 1) % len] * (x - k); })) : stretchDrums(src, N, SAMPLE_RATE);
+  const buf = new AudioBuffer({ length: N, numberOfChannels: ch.length, sampleRate: SAMPLE_RATE });
+  ch.forEach((d, c) => buf.copyToChannel(d.map(v => Math.max(-1, Math.min(1, v * g))) as Float32Array<ArrayBuffer>, c)); return buf;
+}
+
 /** Renders one loop at a tempo into a seamlessly looping stereo buffer. */
 export async function renderLoop(loop: Loop, bpm: number): Promise<AudioBuffer> {
   const len = barSeconds(bpm, meterOf(loop.meter).beatsPerBar) * loop.bars, beat = 60 / bpm, N = Math.round(len * SAMPLE_RATE);
+  if (loop.kind === "own") return renderOwn(await ownAudio(loop.id), N);
   const buf = new AudioBuffer({ length: N, numberOfChannels: 2, sampleRate: SAMPLE_RATE });
   const kit = await loadAsset("sounds/percussion.flac"), ctx = new OfflineAudioContext(2, Math.ceil((len + TAIL) * SAMPLE_RATE), SAMPLE_RATE), rnd = seeded(loop.id);
   const wet = ctx.createGain(), verb = ctx.createConvolver(); verb.normalize = false; verb.buffer = room(ctx); wet.gain.value = 0.16; wet.connect(verb).connect(ctx.destination);

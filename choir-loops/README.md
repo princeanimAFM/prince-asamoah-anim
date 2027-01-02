@@ -7,9 +7,14 @@ Keep it that way when adding loops.
 - **Tap a loop and it plays** at its own natural speed: praise and worship loops in 4/4 and 12/8.
 - **Speed** from 40 to 180 beats per minute. Each loop is re-made at the new speed, so it stays clean.
 - **Add a sound** on top (shaker, claps, tambourine, bell, hand drums, bongos, cowbell, click), with a level for each.
-- **My loops**: save a loop with its speed and added sounds. Saved in this browser only.
+- **Add my own loop**: choose a recording (mp3, m4a, wav). The app finds the speed, the feel and where it repeats, cuts it so it goes round without a
+  trip, and plays the actual recording, slower or faster. Every guess can be corrected on the screen. Kept in this browser only (IndexedDB).
+- **Saved mixes**: save a loop with its speed and added sounds. Saved in this browser only.
 
-No accounts, no uploads, no tracking.
+No accounts, no tracking, and nothing is uploaded: recordings people add never leave their device. They are responsible for having permission to use them.
+
+How it works: `src/own.ts` (finding the repeat and cutting), `src/ownstore.ts` (storage), `src/addloop.ts` (the screen), `src/stretch.ts` (`stretchDrums`, which
+changes the speed without touching the hits). At its own speed a loop plays exactly as recorded.
 
 ## Sounds and licences
 

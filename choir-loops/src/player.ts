@@ -1,6 +1,6 @@
 import { Loop, loopById } from "./loops";
 import { MeterId, meterOf } from "./theory";
-import { barSeconds, clampBpm, loopOffset, nextBar, regridStart } from "./grid";
+import { barSeconds, loopOffset, nextBar, regridStart } from "./grid";
 import { renderLoop, SAMPLE_RATE } from "./render";
 
 export interface Layer { loop: Loop; volume: number; gain: GainNode; analyser: AnalyserNode; buffer: AudioBuffer | null; source: AudioBufferSourceNode | null }
@@ -36,7 +36,9 @@ export class LoopPlayer {
 
   private async bufferFor(loop: Loop): Promise<AudioBuffer> {
     const key = `${loop.id}|${this.bpm}`; let b = this.cache.get(key);
-    if (!b) { b = await renderLoop(loop, this.bpm); this.cache.set(key, b); if (this.cache.size > 60) this.cache.delete(this.cache.keys().next().value as string); }
+    if (!b) { b = await renderLoop(loop, this.bpm); this.cache.set(key, b);
+      // keep about two minutes of sound ready; recorded loops are long, so phones would run short of memory otherwise
+      let held = 0; for (const x of this.cache.values()) held += x.length; for (const [k, x] of this.cache) { if (held < 120 * SAMPLE_RATE || k === key) break; held -= x.length; this.cache.delete(k); } }
     return b;
   }
   applyGains() { for (const l of this.layers) l.gain.gain.setTargetAtTime(l.volume, this.ctx.currentTime, 0.02); }
@@ -81,7 +83,7 @@ export class LoopPlayer {
   /** Change tempo: re-make every layer, then carry on from the same place in the music. */
   async retune(bpm: number, onProgress?: (d: number, t: number) => void) {
     const token = ++this.version; const pos = this.positionBars(), was = this.playing;
-    this.bpm = clampBpm(bpm);
+    this.bpm = Math.min(180, Math.max(40, bpm));
     const bufs: AudioBuffer[] = []; let done = 0;
     for (const l of this.layers) { bufs.push(await this.bufferFor(l.loop)); onProgress?.(++done, this.layers.length); if (token !== this.version) return; }
     if (token !== this.version) return;
@@ -92,6 +94,10 @@ export class LoopPlayer {
       for (const l of this.layers) this.startLayer(l, true);
     }
   }
+  private sample: AudioBufferSourceNode | null = null;
+  /** Loops a sound on its own, for trying out a cut before saving it. */
+  async preview(b: AudioBuffer) { this.stop(); this.endPreview(); await this.ctx.resume(); this.endPreview(); const s = this.ctx.createBufferSource(); s.buffer = b; s.loop = true; s.connect(this.master); s.start(); this.sample = s; }
+  endPreview() { const s = this.sample; this.sample = null; if (s) { s.stop(); s.disconnect(); } }
   /** Change feel (meter): only allowed when no layers are loaded. */
   setMeter(m: MeterId) { this.meter = m; this.cache.clear(); }
   level(l: Layer): number { const d = new Uint8Array(l.analyser.fftSize); l.analyser.getByteTimeDomainData(d); let m = 0; for (const v of d) m = Math.max(m, Math.abs(v - 128)); return m / 128; }
