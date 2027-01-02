@@ -7,7 +7,8 @@ import { CREDITS } from "./credits";
 import { el } from "./dom";
 import { letSleep, prepare, stayAwake } from "./awake";
 import { addPacked, editCut, openFile } from "./addloop";
-import { loadOwn, removeOwn } from "./ownstore";
+import { loadOwn, ownPattern, removeOwn } from "./ownstore";
+import { openPads } from "./pads";
 
 function loadJson<T>(key: string, fallback: T): T { try { const v = localStorage.getItem("choirloops." + key); return v ? (JSON.parse(v) as T) : fallback; } catch { return fallback; } }
 function saveJson(key: string, value: unknown): boolean { try { localStorage.setItem("choirloops." + key, JSON.stringify(value)); return true; } catch { return false; } }
@@ -28,9 +29,9 @@ const showBusy = (t: string) => { (document.getElementById("busyText") as HTMLEl
 const hideBusy = () => busy.classList.remove("show");
 
 /** In-app pop-up (hosted pages can block the browser's own alert, confirm and prompt). Resolves to the typed text, "" for a plain OK, or null if cancelled. */
-function ask(text: string, ok: string, opts: { input?: boolean; cancel?: boolean } = {}): Promise<string | null> {
+function ask(text: string, ok: string, opts: { input?: boolean; cancel?: boolean; value?: string } = {}): Promise<string | null> {
   return new Promise(done => {
-    const field = opts.input ? el("input", { type: "text", maxLength: 40, ariaLabel: text }) : null; let result: string | null = null;
+    const field = opts.input ? el("input", { type: "text", maxLength: 40, value: opts.value ?? "", ariaLabel: text }) : null; let result: string | null = null;
     const accept = () => { result = field ? field.value.trim() : ""; dlg.close(); };
     if (field) field.onkeydown = ev => { if (ev.key === "Enter") { ev.preventDefault(); accept(); } };
     const body = el("div", {}, [
@@ -74,7 +75,7 @@ document.getElementById("app")!.append(
         el("div", { class: "grid2", style: "margin-top:1rem" }, [el("label", { class: "ctl" }, ["Hall echo", echo]), el("label", { class: "ctl" }, ["Volume", vol])])]),
       el("section", { class: "card", ariaLabel: "Saved mixes" }, [el("div", { class: "row", style: "justify-content:space-between;margin-bottom:.8rem" }, [el("h2", { textContent: "Saved mixes", style: "margin:0" }), el("button", { textContent: "Save this one", onclick: () => void saveMix() })]), savedEl]),
     ]),
-    el("section", { class: "card", ariaLabel: "Loops" }, [el("h2", { textContent: "My own loops" }), ownEl, el("button", { class: "addown", textContent: "+ Add my own loop", onclick: () => picker.click() }), el("p", { class: "muted small", textContent: "Your loops stay on this device and are never uploaded. Only add ones you have permission to use, and keep the original file too." }), picker, feelEl, libEl]),
+    el("section", { class: "card", ariaLabel: "Loops" }, [el("h2", { textContent: "My own loops" }), ownEl, el("button", { class: "makeown primary", textContent: "Make a loop on the pads", onclick: () => void makeLoop() }), el("button", { class: "addown", textContent: "+ Add my own loop", onclick: () => picker.click() }), el("p", { class: "muted small", textContent: "Your loops stay on this device and are never uploaded. Only add ones you have permission to use, and keep the original file too." }), picker, feelEl, libEl]),
   ]),
   el("footer", {}, ["Choir Loops · nothing is uploaded or tracked",
     el("details", { class: "credits" }, [el("summary", { textContent: "Credits" }), el("ul", {}, CREDITS.map(c => el("li", {}, [el("strong", { textContent: c.what }), el("span", { textContent: c.who }),
@@ -109,9 +110,20 @@ async function addMine(file: File) {
   const made = opened && await editCut(P(), opened); if (!made) return;
   const l = loopById(made.id); if (l) choose(l); if (!made.kept) tell("This browser wouldn't store the loop, so it will only last until you close this page.");
 }
+/** The pads: make a loop, or change one made there before. */
+async function makeLoop(l?: Loop) {
+  if (working) return; working = true; P().stop(); sync(); const t = setTimeout(() => showBusy("Getting the pads ready…"), 250); const pattern = l && ownPattern(l.id); let made;
+  const awake = (on: boolean, name: string, play: () => void, stop: () => void) => { if (android) android.playing(on); else if (on) stayAwake(name, play, stop); else letSleep(); };
+  try { const open = openPads({ ask, tell, load: loadJson, save: saveJson, awake }, l && pattern ? { id: l.id, name: l.name, pattern } : undefined, () => { clearTimeout(t); hideBusy(); }); made = await open; }
+  catch { tell("Sorry, the pads could not be opened."); } finally { clearTimeout(t); hideBusy(); working = false; }
+  sync(); if (!made) return; P().forget(made.id); P().remove(made.id); const fresh = loopById(made.id);
+  // saved mixes that use it follow its feel, without added sounds that no longer fit
+  if (fresh && saved.some(m => m.meter !== fresh.meter && m.loops.some(x => x.id === fresh.id))) { saved = saved.map(m => m.meter === fresh.meter || !m.loops.some(x => x.id === fresh.id) ? m : { ...m, meter: fresh.meter, loops: m.loops.filter(x => loopById(x.id)?.meter === fresh.meter) }); saveJson("mixes", saved); renderSaved(); }
+  if (fresh) choose(fresh); if (!made.kept) tell("This browser wouldn't store the loop, so it will only last until you close this page.");
+}
 async function deleteMine(l: Loop) {
   const uses = saved.filter(m => m.loops.some(x => x?.id === l.id)), also = uses.length ? ` This also deletes ${uses.length === 1 ? "the saved mix" : "the saved mixes"} made with it: ${uses.map(m => m.name).join(", ")}.` : "";
-  if ((await ask(`Delete "${l.name}"?${also} You'd need the original recording to add it again.`, "Delete")) === null) return;
+  if ((await ask(`Delete "${l.name}"?${also} ${ownPattern(l.id) ? "It can't be brought back." : "You'd need the original recording to add it again."}`, "Delete")) === null) return;
   try { await removeOwn(l.id); } catch { tell("Sorry, that loop could not be deleted."); return; }
   if (uses.length) { saved = saved.filter(m => !uses.includes(m)); saveJson("mixes", saved); }
   if (groove()?.id === l.id) { P().stop(); P().clear(); } sync(); renderSaved();
@@ -133,7 +145,7 @@ function sync() {
   // the Android app stays awake by itself; on a web page a quiet file does the same job
   if (android) android.playing(on); else if (on) stayAwake(g?.name ?? "Your own mix", () => { if (!P().isPlaying && !working && !document.querySelector("dialog")) void toggle(); }, () => { if (P().isPlaying) void toggle(); }); else letSleep();
   playBtn.textContent = on ? "■ Stop" : "▶ Play"; nameEl.textContent = g?.name ?? (p?.layers.length ? "Your own mix" : "Choose a loop");
-  aboutEl.textContent = p?.layers.length ? `${meterOf(p.meter).label}${g ? ` · ${g.kind === "own" ? "recorded at" : "made for"} ${Math.round(g.bpm)} beats per minute` : ""}` : "Tap any loop and it starts playing.";
+  aboutEl.textContent = p?.layers.length ? `${meterOf(p.meter).label}${g ? ` · ${g.kind === "own" && !ownPattern(g.id) ? "recorded at" : "made for"} ${Math.round(g.bpm)} beats per minute` : ""}` : "Tap any loop and it starts playing.";
   if (p?.layers.length) { bpmEl.textContent = String(Math.round(p.bpm)); bpmSlider.value = String(p.bpm); }
   bpmSlider.disabled = !p?.layers.length; resetBtn.disabled = !g || g.bpm === p?.bpm;
   const m = p?.meter ?? "44";
@@ -146,7 +158,7 @@ function renderLib() {
   const now = groove()?.id, on = !!player?.isPlaying;
   const button = (l: Loop) => el("button", { class: "groove" + (l.id === now ? " in" : ""), ariaPressed: String(l.id === now), onclick: () => choose(l) }, [
     el("span", { class: "ico", ariaHidden: "true", textContent: l.id === now && on ? "■" : "▶" }), el("span", { class: "gname", textContent: l.name }), el("span", { class: "desc", textContent: `${Math.round(l.bpm)} · ${meterOf(l.meter).label}` })]);
-  ownEl.replaceChildren(...myLoops().map(l => el("div", { class: "mine" }, [button(l), el("button", { class: "sm danger", textContent: "✕", ariaLabel: `Delete ${l.name}`, onclick: () => void deleteMine(l) })])));
+  ownEl.replaceChildren(...myLoops().map(l => el("div", { class: "mine" }, [button(l), ownPattern(l.id) && el("button", { class: "sm", textContent: "Edit", ariaLabel: `Edit ${l.name}`, onclick: () => void makeLoop(l) }), el("button", { class: "sm danger", textContent: "✕", ariaLabel: `Delete ${l.name}`, onclick: () => void deleteMine(l) })])));
   libEl.replaceChildren(...GROUPS.flatMap(g => { const items = LOOPS.filter(l => l.category === g.cat && (feel === "all" || l.meter === feel));
     return items.length ? [el("h2", { textContent: g.title, style: "margin-top:1.4rem" }), el("div", { class: "grooves" }, items.map(button))] : []; }));
 }
@@ -161,7 +173,7 @@ void loadOwn().catch(() => { /* storage blocked: added loops then last until the
   const done = loadJson<string[]>("packed", []); if (await addPacked(done, f => { done.push(f); saveJson("packed", done); })) renderLib();
 });
 
-document.addEventListener("keydown", ev => { const t = ev.target as HTMLElement; if (["INPUT", "BUTTON"].includes(t.tagName) || t.closest("dialog")) return; if (ev.code === "Space") { ev.preventDefault(); void toggle(); } });
+document.addEventListener("keydown", ev => { const t = ev.target as HTMLElement; if (working || ["INPUT", "BUTTON"].includes(t.tagName) || t.closest("dialog")) return; if (ev.code === "Space") { ev.preventDefault(); void toggle(); } });
 
 // beat lights
 function frame() {

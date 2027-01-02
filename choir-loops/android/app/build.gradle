@@ -8,7 +8,7 @@ def keyFile = System.getenv("CHOIR_KEYSTORE")
 android {
     namespace "com.rmrdevworks.choirloops"
     compileSdk 35
-    defaultConfig { applicationId "com.rmrdevworks.choirloops"; minSdk 26; targetSdk 34; versionCode 1; versionName "1.0" }
+    defaultConfig { applicationId "com.rmrdevworks.choirloops"; minSdk 26; targetSdk 34; versionCode 2; versionName "1.1" }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
     sourceSets { main { assets.srcDirs = ["../../dist"] + (packed ? [packed] : []) } } // the web app, made by `npm run build`
     if (keyFile) {

@@ -3,7 +3,8 @@ import { el } from "./dom";
 import { analyse, bpmOf, checkFile, Cut, cutLoop, fillBar, Found, MAX_FILE_SECONDS, nameFrom, tidy } from "./own";
 import { addOwn } from "./ownstore";
 import type { LoopPlayer } from "./player";
-import { renderOwn, SAMPLE_RATE } from "./render";
+import { renderOwn } from "./render";
+import { SAMPLE_RATE } from "./sounds";
 import { METERS, MeterId, meterOf } from "./theory";
 
 /** Reads how long a file is without opening all of it, so a very long one can be turned away first. */
@@ -35,7 +36,7 @@ export async function addPacked(done: string[], mark: (file: string) => void): P
   }
   return n;
 }
-const newId = () => "own-" + (crypto.randomUUID?.() ?? `${Date.now()}-${Math.floor(Math.random() * 1e9)}`);
+export const newId = () => "own-" + (crypto.randomUUID?.() ?? `${Date.now()}-${Math.floor(Math.random() * 1e9)}`);
 
 /** Shows the cut so it can be heard, corrected and saved. Resolves to the new loop's id, or null if cancelled. */
 export function editCut(p: LoopPlayer, { ch, found, name }: { ch: Float32Array[]; found: Found; name: string }): Promise<{ id: string; kept: boolean } | null> {

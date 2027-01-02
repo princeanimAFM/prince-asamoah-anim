@@ -9,10 +9,15 @@ Keep it that way when adding loops.
 - **Add a sound** on top (shaker, claps, tambourine, bell, hand drums, bongos, cowbell, click), with a level for each.
 - **Add my own loop**: choose a recording (mp3, m4a, wav). The app finds the speed, the feel and where it repeats, cuts it so it goes round without a
   trip, and plays the actual recording, slower or faster. Every guess can be corrected on the screen. Kept in this browser only (IndexedDB).
+- **Make a loop on the pads**: 16 recorded percussion sounds and four pads for your own. Taps are recorded in time with a click while the loop goes round;
+  each sound can be turned down, switched off or deleted, and timing can be left as played, tidied a little or made exact. Saved with the other own loops, can
+  be edited later, and is played again (not stretched) at other speeds. "Fix the delay" measures how late the device is.
 - **Plays with the screen off**: `src/awake.ts` on the web page, `PlayService` in the Android app.
 - **Saved mixes**: save a loop with its speed and added sounds. Saved in this browser only.
 
 No accounts, no tracking, and nothing is uploaded: recordings people add never leave their device. They are responsible for having permission to use them.
+
+The pads: `src/pattern.ts` (timing, no audio), `src/sounds.ts` (playing the hits), `src/pads.ts` (the screen).
 
 How it works: `src/own.ts` (finding the repeat and cutting), `src/ownstore.ts` (storage), `src/addloop.ts` (the screen), `src/stretch.ts` (`stretchDrums`, which
 changes the speed without touching the hits). At its own speed a loop plays exactly as recorded.

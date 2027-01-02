@@ -1,7 +1,8 @@
 import { Loop, loopById } from "./loops";
 import { MeterId, meterOf } from "./theory";
 import { barSeconds, loopOffset, nextBar, regridStart } from "./grid";
-import { renderLoop, SAMPLE_RATE } from "./render";
+import { renderLoop } from "./render";
+import { SAMPLE_RATE } from "./sounds";
 
 export interface Layer { loop: Loop; volume: number; gain: GainNode; analyser: AnalyserNode; buffer: AudioBuffer | null; source: AudioBufferSourceNode | null }
 
@@ -54,6 +55,8 @@ export class LoopPlayer {
       let held = 0; for (const x of this.cache.values()) held += x.length; for (const [k, x] of this.cache) { if (held < 120 * SAMPLE_RATE || k === key) break; held -= x.length; this.cache.delete(k); } }
     return b;
   }
+  /** Throw away ready-made sound for a loop that has been changed. */
+  forget(id: string) { for (const k of this.cache.keys()) if (k.startsWith(id + "|")) this.cache.delete(k); }
   applyGains() { this.balance(); for (const l of this.layers) l.gain.gain.setTargetAtTime(l.volume, this.ctx.currentTime, 0.02); }
 
   async add(loopId: string): Promise<boolean> {
