@@ -17,7 +17,7 @@ export class LoopPlayer {
   meter: MeterId = "44"; bpm = 80; rootPc = 0; countIn = false;
   private master = this.ctx.createGain(); private dry = this.ctx.createGain(); private wet = this.ctx.createGain(); private verb = this.ctx.createConvolver();
   private cache = new Map<string, AudioBuffer>();
-  private playing = false; private t0 = 0;
+  private playing = false; private t0 = 0; private gridBar = 1; // bar length the current grid was started with
   private version = 0;
 
   constructor() {
@@ -28,13 +28,13 @@ export class LoopPlayer {
   get isPlaying() { return this.playing; }
   get barSec() { return barSeconds(this.bpm, meterOf(this.meter).beatsPerBar); }
   /** How far through the grid we are, in bars (fractional). */
-  positionBars(): number { return this.playing ? Math.max(0, (this.ctx.currentTime - this.t0) / this.barSec) : 0; }
+  positionBars(): number { return this.playing ? Math.max(0, (this.ctx.currentTime - this.t0) / this.gridBar) : 0; }
   setMaster(v: number) { this.master.gain.value = v; }
   setEcho(v: number) { this.wet.gain.value = v; this.dry.gain.value = 1 - v * 0.3; }
 
   private async bufferFor(loop: Loop): Promise<AudioBuffer> {
     const key = `${loop.id}|${this.bpm}|${this.rootPc}`; let b = this.cache.get(key);
-    if (!b) { b = await renderLoop(loop, loop.kind === "drums" || loop.kind === "click" ? 0 : this.rootPc, this.bpm); this.cache.set(key, b); if (this.cache.size > 400) this.cache.delete(this.cache.keys().next().value as string); }
+    if (!b) { b = await renderLoop(loop, loop.kind === "drums" || loop.kind === "click" || loop.kind === "audio" ? 0 : this.rootPc, this.bpm); this.cache.set(key, b); if (this.cache.size > 400) this.cache.delete(this.cache.keys().next().value as string); }
     return b;
   }
   private gainValue(l: Layer): number { const anySolo = this.layers.some(x => x.solo); return l.mute || (anySolo && !l.solo) ? 0 : l.volume; }
@@ -62,15 +62,18 @@ export class LoopPlayer {
     const s = this.ctx.createBufferSource(); s.buffer = l.buffer; s.loop = true; s.connect(l.gain);
     s.start(time, Math.min(offset, l.buffer.duration - 0.001)); l.source = s;
   }
-  private stopLayer(l: Layer, when = 0) { if (!l.source) return; try { l.source.stop(when); } catch { /* already stopped */ } l.source.onended = () => l.source?.disconnect(); l.source = null; }
+  private stopLayer(l: Layer) {
+    const old = l.source; if (!old) return; l.source = null;
+    old.onended = () => old.disconnect();                 // must hold on to the old source: by now the layer may already have a new one
+    try { old.stop(); } catch { /* already stopped */ }
+  }
 
   async play() {
     if (this.playing) return; await this.ctx.resume();
     const bar = this.barSec; let start = this.ctx.currentTime + 0.1;
     if (this.countIn) { const beat = 60 / this.bpm, m = meterOf(this.meter); for (let i = 0; i < m.beatsPerBar; i++) this.tick(start + i * beat, i === 0); start += m.beatsPerBar * beat; }
-    this.t0 = start; this.playing = true;
+    this.t0 = start; this.gridBar = bar; this.playing = true;
     for (const l of this.layers) if (l.on) { l.source = null; this.startLayer(l); }
-    void bar;
   }
   private tick(t: number, accent: boolean) { const o = this.ctx.createOscillator(), g = this.ctx.createGain(); o.type = "square"; o.frequency.value = accent ? 1600 : 1100; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.2, t + 0.002); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.05); o.connect(g).connect(this.master); o.start(t); o.stop(t + 0.08); }
   stop() { for (const l of this.layers) this.stopLayer(l); this.playing = false; }
@@ -85,7 +88,7 @@ export class LoopPlayer {
     this.layers.forEach((l, i) => { l.buffer = bufs[i]; });
     if (was) {
       for (const l of this.layers) this.stopLayer(l);
-      this.t0 = regridStart(this.ctx.currentTime + 0.05, pos, this.barSec);
+      this.t0 = regridStart(this.ctx.currentTime + 0.05, pos, this.barSec); this.gridBar = this.barSec;
       for (const l of this.layers) if (l.on) this.startLayer(l, true);
     }
   }

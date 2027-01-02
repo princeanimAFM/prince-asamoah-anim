@@ -32,7 +32,7 @@ export const PROGRESSIONS: Progression[] = [
 
 /** Notes are in beats from the start of the loop. vel 0..1 */
 export interface Note { midi: number; start: number; dur: number; vel: number }
-export type DrumKind = "kick" | "snare" | "hat" | "openhat" | "clap" | "shaker" | "tamb" | "conga" | "rim" | "cowbell";
+export type DrumKind = "kick" | "snare" | "hat" | "openhat" | "clap" | "shaker" | "tamb" | "conga" | "rim" | "cowbell" | "bell" | "deep" | "drumLo" | "drumMid" | "drumHi";
 export interface Hit { kind: DrumKind; start: number; vel: number }
 
 const wrap12 = (n: number) => ((n % 12) + 12) % 12;
@@ -111,6 +111,9 @@ export const DRUM_PATTERNS: DrumPattern[] = [
   P("p-tamb", "Tambourine 8ths", "44", "Percussion", { tamb: ["X.x.X.x.X.x.X.x."] }),
   P("p-conga", "Congas", "44", "Percussion", { conga: ["x..x..x.x..x..x."] }),
   P("p-cowbell", "Cowbell pulse", "44", "Percussion", { cowbell: ["x...x...x...x..."] }),
+  // Transcribed from a recording, 70 bpm: shaker on the beat, drums on a 3-3-6 figure, a rim fill every second bar.
+  P("p-worship44", "4/4 worship groove", "44", "Percussion", {
+    shaker: ["X.ooX.o.X.ooX.oo"], drumHi: ["x..x..X.o...x...", "X.o.o.x.o...x..."], rim: ["x..x..x.....x...", "....o.....xxX..."], deep: ["x.....x.....X...", "X.....o........."] }),
   // 12/8, 12 steps per bar (4 beats x 3)
   P("d-gshuffle", "Gospel shuffle", "128", "Drums", { kick: ["X.....x....."], snare: ["...X.....X.."], hat: ["x.xx.xx.xx.x"] }),
   P("d-g128slow", "Slow 12/8 ballad", "128", "Drums", { kick: ["X..........."], snare: ["......X....."], hat: ["x.xx.xx.xx.x"] }),
@@ -118,6 +121,13 @@ export const DRUM_PATTERNS: DrumPattern[] = [
   P("p-g128shaker", "Shaker 12/8", "128", "Percussion", { shaker: ["XoxXoxXoxXox"] }),
   P("p-g128clap", "Claps 12/8", "128", "Percussion", { clap: ["...X.....X.."] }),
   P("p-g128tamb", "Tambourine 12/8", "128", "Percussion", { tamb: ["X.xX.xX.xX.x"] }),
+  // Transcribed from recordings by measuring which drum pitch starts on each step (rhythm only, no audio is copied).
+  // Ariaria, 124 bpm: fume-fume bell, a deep drum, and three drums climbing in pitch on 1-2-3 and 7-8-9.
+  P("p-ariaria", "Nigeria Ariaria praise", "128", "Percussion", {
+    bell: ["X.x.X..x.X.."], shaker: ["xX.X.oXx.xoo"], deep: ["x....Xx....x"], drumLo: [".X.....x...."], drumMid: ["..x.....X..."], drumHi: ["...X.....x.."] }),
+  // Woro, 148 bpm: a two-step pulse with the bell leading into beat 1, and a deep drum every other bar.
+  P("p-woro", "Woro praise", "128", "Percussion", {
+    bell: [".xo.x.x.x.oX", ".xx.x.x.x.oX"], shaker: [".oX.X.X.X.xX"], drumHi: ["X...........", "x..........."], drumLo: ["X.......X...", "............"], deep: ["X...........", "............"] }),
   // 3/4, 12 steps per bar (3 beats x 4)
   P("d-waltz", "Waltz", "34", "Drums", { kick: ["X..........."], snare: ["....x...x..."], hat: ["x.x.x.x.x.x."] }),
   P("d-waltzslow", "Slow waltz", "34", "Drums", { kick: ["X..........."], rim: ["....x...x..."] }),

@@ -12,6 +12,13 @@ loops, speed them up or slow them down, change the key, and save your mixes. For
 
 All sounds are made by the app itself. No internet, no accounts, no uploads, no tracking, nothing personal stored.
 
+## Recorded loops
+
+Three recordings can be layered in too (Ariaria praise, Woro praise, a 4/4 worship loop). Their files live in `public/loops/` on Prince's computer
+only and are not in this public repo until permission is confirmed (see `public/loops/README.md`). Speed changes keep their pitch (time-stretch);
+key changes don't affect them. All three rhythms are also built in as patterns ("Nigeria Ariaria praise", "Woro praise", "4/4 worship groove"),
+transcribed by measuring the recordings, so they work without the files and stay clean at any speed.
+
 ## Run it
 
 ```

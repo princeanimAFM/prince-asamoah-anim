@@ -1,3 +1,5 @@
 node_modules
 dist
 .env*
+# recorded loops: other people's recordings, never published (see public/loops/README.md)
+public/loops/*.wav

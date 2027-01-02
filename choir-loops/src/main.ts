@@ -3,6 +3,7 @@ import { CATEGORIES, LOOPS, STARTER_MIXES, loopById } from "./loops";
 import { LoopPlayer, Layer } from "./player";
 import { METERS, MeterId, NOTE_NAMES, meterOf } from "./theory";
 import { clampBpm, transposeRoot } from "./grid";
+import { assetExists } from "./render";
 
 // The screen is built with textContent and properties only (never innerHTML).
 type Kids = (Node | string | null | false)[];
@@ -21,8 +22,9 @@ function saveJson(key: string, value: unknown) { try { localStorage.setItem("cho
 interface SavedMix { name: string; meter: MeterId; bpm: number; rootPc: number; loops: { id: string; volume: number; mute: boolean }[] }
 let player: LoopPlayer | null = null;
 const P = () => (player ??= new LoopPlayer());
+const present = new Set<string>();
 let category = "All"; let query = ""; let meter: MeterId = "44";
-let saved: SavedMix[] = loadJson<SavedMix[]>("mixes", []).filter(m => m && typeof m.name === "string" && Array.isArray(m.loops));
+let saved: SavedMix[] = loadJson<SavedMix[]>("mixes", []).filter(m => m && typeof m.name === "string" && Array.isArray(m.loops) && METERS.some(x => x.id === m.meter));
 
 const busy = el("div", { class: "busy", role: "status", ariaLive: "polite" }, [el("div", {}, [el("p", { id: "busyText", textContent: "Working…" })])]);
 const showBusy = (t: string) => { (document.getElementById("busyText") as HTMLElement).textContent = t; busy.classList.add("show"); };
@@ -72,7 +74,7 @@ document.getElementById("app")!.append(
       el("h2", { textContent: `Loop library (${LOOPS.length} loops)` }), meterEl, search, catEl, libEl,
     ]),
   ]),
-  el("footer", { textContent: "Choir Loops · all sounds are made by the app itself · nothing is uploaded or tracked" }), busy,
+  el("footer", { textContent: "Choir Loops · built-in sounds are made by the app itself · nothing is uploaded or tracked" }), busy,
 );
 
 // ---------- actions ----------
@@ -128,7 +130,7 @@ function sync() {
 function renderMeter() { meterEl.replaceChildren(...METERS.map(m => el("button", { class: m.id === meter ? "on" : "", textContent: m.name, ariaPressed: String(m.id === meter), onclick: () => void setFeel(m.id) }))); }
 function renderCats() { catEl.replaceChildren(...["All", ...CATEGORIES].map(c => el("button", { class: c === category ? "on" : "", textContent: c, ariaPressed: String(c === category), onclick: () => { category = c; renderCats(); renderLib(); } }))); }
 function renderLib() {
-  const p = P(); const items = LOOPS.filter(l => l.meter === meter && (category === "All" || l.category === category) && (!query || l.tags.includes(query) || l.name.toLowerCase().includes(query)));
+  const p = P(); const items = LOOPS.filter(l => (l.kind !== "audio" || present.has(l.id)) && l.meter === meter && (category === "All" || l.category === category) && (!query || l.tags.includes(query) || l.name.toLowerCase().includes(query)));
   libEl.replaceChildren(...(items.length ? items.map(l => { const inMix = p.layers.some(x => x.loop.id === l.id);
     return el("div", { class: "lib-item" + (inMix ? " in" : "") }, [el("button", { class: "name", onclick: () => toggleLoop(l.id) }, [l.name, el("span", { class: "desc", textContent: `${l.category} · ${l.bars} bar${l.bars > 1 ? "s" : ""}${l.mode === "minor" ? " · minor" : ""}` })]),
       el("button", { class: inMix ? "on" : "", textContent: inMix ? "✓" : "＋", ariaLabel: `${inMix ? "Remove" : "Add"} ${l.name}`, ariaPressed: String(inMix), onclick: () => toggleLoop(l.id) })]); }) : [el("p", { class: "muted", textContent: "No loops match. Try another type or clear the search." })]));
@@ -139,6 +141,7 @@ function renderSaved() {
     el("button", { class: "sm danger", textContent: "🗑", ariaLabel: `Delete ${s.name}`, onclick: () => { if (confirm(`Delete "${s.name}"?`)) { saved.splice(i, 1); saveJson("mixes", saved); renderSaved(); } } })])) : [el("li", { class: "muted", textContent: "None yet. Build a mix, then press Save this mix." })]));
 }
 renderMeter(); renderCats(); renderLib(); renderStarters(); renderSaved(); sync();
+void Promise.all(LOOPS.filter(l => l.asset).map(async l => { if (await assetExists(l.asset!.file)) present.add(l.id); })).then(() => renderLib());
 
 document.addEventListener("keydown", ev => { const t = ev.target as HTMLElement; if (["INPUT", "TEXTAREA", "SELECT", "BUTTON"].includes(t.tagName)) return; if (ev.code === "Space") { ev.preventDefault(); void toggle(); } });
 
