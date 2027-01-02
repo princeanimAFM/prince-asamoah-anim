@@ -15,4 +15,7 @@ export const loopOffset = (barIndex: number, loopBars: number, bar: number): num
 /** Keep the same musical position when the tempo changes: new grid start so that `posBars` bars have elapsed at `now`. */
 export const regridStart = (now: number, posBars: number, newBar: number): number => now - posBars * newBar;
 
+/** Speed compared with the original, the way music players show it: 1.00 is the original, 0.95 a little slower. */
+export const playback = (bpm: number, original: number): string => (bpm / original).toFixed(2) + "×";
+
 export const clampBpm = (bpm: number): number => Math.min(180, Math.max(40, Math.round(bpm)));

@@ -2,7 +2,7 @@ import "./style.css";
 import { LOOPS, Loop, loopById, myLoops } from "./loops";
 import { LoopPlayer } from "./player";
 import { Category, METERS, MeterId, meterOf } from "./theory";
-import { clampBpm } from "./grid";
+import { clampBpm, playback } from "./grid";
 import { CREDITS } from "./credits";
 import { el } from "./dom";
 import { letSleep, prepare, stayAwake } from "./awake";
@@ -48,9 +48,9 @@ document.addEventListener("click", () => { if (!android) prepare(); const c = P(
 
 const GROUPS: { cat: Category; title: string }[] = [{ cat: "Praise", title: "Praise" }, { cat: "Worship", title: "Worship" }];
 const nameEl = el("h2", { class: "now", textContent: "Choose a loop" }); const aboutEl = el("p", { class: "muted", style: "margin:.2rem 0 1.4rem", textContent: "Tap any loop and it starts playing." });
-const bpmEl = el("div", { class: "bigbpm", textContent: "–" }); const dots = el("div", { class: "beatdots", ariaHidden: "true" });
+const bpmEl = el("div", { class: "bigbpm", textContent: "–" }); const rateEl = el("span", { class: "rate" }); const dots = el("div", { class: "beatdots", ariaHidden: "true" });
 const playBtn = el("button", { class: "primary play", textContent: "▶ Play", onclick: () => void toggle() });
-const bpmSlider = el("input", { type: "range", min: "40", max: "180", value: "100", ariaLabel: "Speed in beats per minute", oninput: () => { bpmEl.textContent = bpmSlider.value; }, onchange: () => void setSpeed(Number(bpmSlider.value)) });
+const bpmSlider = el("input", { type: "range", min: "40", max: "180", value: "100", ariaLabel: "Speed in beats per minute", oninput: () => { bpmEl.textContent = bpmSlider.value; showRate(Number(bpmSlider.value)); }, onchange: () => void setSpeed(Number(bpmSlider.value)) });
 const resetBtn = el("button", { textContent: "Original speed", onclick: () => { const g = groove(); if (g) void setSpeed(g.bpm, true); } });
 const countIn = el("input", { type: "checkbox", onchange: () => { P().countIn = countIn.checked; } });
 const echo = el("input", { type: "range", min: "0", max: "60", value: "0", oninput: () => P().setEcho(Number(echo.value) / 100) });
@@ -67,7 +67,7 @@ document.getElementById("app")!.append(
       el("section", { class: "card", ariaLabel: "Now playing" }, [
         nameEl, aboutEl,
         el("div", { class: "row transport" }, [playBtn, dots]),
-        el("div", { class: "speed" }, [step("−5", "Slower by 5", -5), step("−1", "Slower by 1", -1), el("div", { class: "bpmbox" }, [bpmEl, el("span", { class: "muted", textContent: "beats per minute" })]), step("+1", "Faster by 1", 1), step("+5", "Faster by 5", 5)]),
+        el("div", { class: "speed" }, [step("−5", "Slower by 5", -5), step("−1", "Slower by 1", -1), el("div", { class: "bpmbox" }, [bpmEl, el("span", { class: "muted", textContent: "beats per minute" }), rateEl]), step("+1", "Faster by 1", 1), step("+5", "Faster by 5", 5)]),
         bpmSlider,
         el("div", { class: "row", style: "justify-content:space-between;margin-top:.6rem" }, [resetBtn, el("label", { class: "row" }, [countIn, "Count-in"])]),
       ]),
@@ -84,6 +84,8 @@ document.getElementById("app")!.append(
 
 // ---------- actions ----------
 const groove = (): Loop | undefined => player?.layers.find(l => l.loop.category !== "Extra")?.loop;
+/** Playback speed next to the loop's own speed. Empty when no loop is chosen. */
+function showRate(bpm: number) { const g = groove(); rateEl.textContent = g ? `Playback ${playback(bpm, g.bpm)}` : ""; }
 /** Runs one change at a time, and only shows the waiting message if it takes a moment. */
 async function work(job: () => Promise<void>) {
   if (working) return; working = true; const t = setTimeout(() => showBusy("Getting the loop ready…"), 350);
@@ -129,7 +131,7 @@ async function deleteMine(l: Loop) {
   if (groove()?.id === l.id) { P().stop(); P().clear(); } sync(); renderSaved();
 }
 async function toggle() { const p = P(); if (!p.layers.length) { const first = loopById("p-praise"); if (first) choose(first); return; } if (p.isPlaying) p.stop(); else await p.play(); sync(); }
-async function setSpeed(bpm: number, exact = false) { const p = P(); if (!p.layers.length) return; bpmEl.textContent = String(clampBpm(bpm)); await work(() => p.retune(exact ? bpm : clampBpm(bpm))); }
+async function setSpeed(bpm: number, exact = false) { const p = P(); if (!p.layers.length) return; bpmEl.textContent = String(clampBpm(bpm)); showRate(exact ? bpm : clampBpm(bpm)); await work(() => p.retune(exact ? bpm : clampBpm(bpm))); }
 function toggleExtra(id: string) { const p = P(); if (p.layers.some(l => l.loop.id === id)) { p.remove(id); if (!p.layers.length) p.stop(); sync(); } else void work(async () => { await p.add(id); }); }
 async function saveMix() {
   const p = P(); if (!p.layers.length) { tell("Choose a loop first."); return; }
@@ -147,7 +149,7 @@ function sync() {
   playBtn.textContent = on ? "■ Stop" : "▶ Play"; nameEl.textContent = g?.name ?? (p?.layers.length ? "Your own mix" : "Choose a loop");
   aboutEl.textContent = p?.layers.length ? `${meterOf(p.meter).label}${g ? ` · ${g.kind === "own" && !ownPattern(g.id) ? "recorded at" : "made for"} ${Math.round(g.bpm)} beats per minute` : ""}` : "Tap any loop and it starts playing.";
   if (p?.layers.length) { bpmEl.textContent = String(Math.round(p.bpm)); bpmSlider.value = String(p.bpm); }
-  bpmSlider.disabled = !p?.layers.length; resetBtn.disabled = !g || g.bpm === p?.bpm;
+  showRate(p?.bpm ?? 0); bpmSlider.disabled = !p?.layers.length; resetBtn.disabled = !g || g.bpm === p?.bpm;
   const m = p?.meter ?? "44";
   extrasEl.replaceChildren(...LOOPS.filter(l => l.category === "Extra" && l.meter === m).map(l => { const inMix = !!p?.layers.some(x => x.loop.id === l.id); return el("button", { class: inMix ? "on" : "", textContent: l.name, ariaPressed: String(inMix), onclick: () => toggleExtra(l.id) }); }));
   levelsEl.replaceChildren(...(p && p.layers.length > 1 ? p.layers : []).map(l => { const v = el("input", { type: "range", min: "0", max: "120", value: String(Math.round(l.volume * 100)), ariaLabel: `${l.loop.name} volume`, oninput: () => { l.volume = Number(v.value) / 100; p!.applyGains(); } }); return el("label", { class: "level" }, [l.loop.name, v]); }));

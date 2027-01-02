@@ -5,7 +5,7 @@ hand drums only. **No drum kit (kick, snare, hi-hat, cymbals) and no instruments
 Keep it that way when adding loops.
 
 - **Tap a loop and it plays** at its own natural speed: praise and worship loops in 4/4 and 12/8.
-- **Speed** from 40 to 180 beats per minute. Each loop is re-made at the new speed, so it stays clean.
+- **Speed** from 40 to 180 beats per minute, also shown as playback speed (1.00× is the original). Each loop is re-made at the new speed, so it stays clean.
 - **Add a sound** on top (shaker, claps, tambourine, bell, hand drums, bongos, cowbell, click), with a level for each.
 - **Add my own loop**: choose a recording (mp3, m4a, wav). The app finds the speed, the feel and where it repeats, cuts it so it goes round without a
   trip, and plays the actual recording, slower or faster. From a very long mp3 ("1 hour loop") it

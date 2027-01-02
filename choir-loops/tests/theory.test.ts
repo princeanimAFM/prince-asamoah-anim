@@ -5,7 +5,7 @@ import { KIT } from "../src/kit";
 import { MATCHED } from "../src/matched";
 import { CREDITS } from "../src/credits";
 import { METERS, meterOf, DRUM_PATTERNS, drumHits } from "../src/theory";
-import { barSeconds, nextBar, loopOffset, regridStart, clampBpm } from "../src/grid";
+import { barSeconds, nextBar, loopOffset, regridStart, clampBpm, playback } from "../src/grid";
 import { stretchLoop, stretchDrums, findHits } from "../src/stretch";
 
 const steps = (id: string, kind: string) => { const p = DRUM_PATTERNS.find(x => x.id === id)!, m = meterOf(p.meter); return drumHits(p).hits.filter(h => h.kind === kind && h.start < m.beatsPerBar).map(h => Math.round(h.start * m.sub)); };
@@ -90,3 +90,4 @@ describe("drum time-stretch", () => {
     }
   });
 });
+describe("playback speed", () => { it("compares with the original", () => { expect(playback(130, 130)).toBe("1.00×"); expect(playback(124, 130)).toBe("0.95×"); expect(playback(143, 130)).toBe("1.10×"); }); });
