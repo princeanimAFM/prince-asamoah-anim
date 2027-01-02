@@ -115,7 +115,7 @@ async function makeLoop(l?: Loop) {
   if (working) return; working = true; P().stop(); sync(); const t = setTimeout(() => showBusy("Getting the pads ready…"), 250); const pattern = l && ownPattern(l.id); let made;
   const awake = (on: boolean, name: string, play: () => void, stop: () => void) => { if (android) android.playing(on); else if (on) stayAwake(name, play, stop); else letSleep(); };
   try { const open = openPads({ ask, tell, load: loadJson, save: saveJson, awake }, l && pattern ? { id: l.id, name: l.name, pattern } : undefined, () => { clearTimeout(t); hideBusy(); }); made = await open; }
-  catch { tell("Sorry, the pads could not be opened."); } finally { clearTimeout(t); hideBusy(); working = false; }
+  catch (e) { tell(`Sorry, the pads could not be opened. (${e instanceof Error ? `${e.name}: ${e.message}`.slice(0, 160) : "unknown reason"})`); } finally { clearTimeout(t); hideBusy(); working = false; }
   sync(); if (!made) return; P().forget(made.id); P().remove(made.id); const fresh = loopById(made.id);
   // saved mixes that use it follow its feel, without added sounds that no longer fit
   if (fresh && saved.some(m => m.meter !== fresh.meter && m.loops.some(x => x.id === fresh.id))) { saved = saved.map(m => m.meter === fresh.meter || !m.loops.some(x => x.id === fresh.id) ? m : { ...m, meter: fresh.meter, loops: m.loops.filter(x => loopById(x.id)?.meter === fresh.meter) }); saveJson("mixes", saved); renderSaved(); }

@@ -17,8 +17,9 @@ export function seeded(text: string) { let s = 7; for (const c of text) s = (s *
 
 /** A small room, so separately recorded drums sound as if they were played in the same place. */
 export function room(ctx: BaseAudioContext): AudioBuffer {
-  const n = Math.round(0.32 * SAMPLE_RATE), b = ctx.createBuffer(2, n, SAMPLE_RATE), rnd = seeded("room");
-  for (let c = 0; c < 2; c++) { const d = b.getChannelData(c); let e = 0; for (let i = 265; i < n; i++) { d[i] = (rnd() + rnd() + rnd() - 1.5) * Math.exp(-i / (0.06 * SAMPLE_RATE)); e += d[i] * d[i]; } for (let i = 0; i < n; i++) d[i] /= Math.sqrt(e); }
+  // must be at the device's own rate (often 48,000 on tablets): a room made at another rate is refused
+  const rate = ctx.sampleRate, n = Math.round(0.32 * rate), b = ctx.createBuffer(2, n, rate), rnd = seeded("room");
+  for (let c = 0; c < 2; c++) { const d = b.getChannelData(c); let e = 0; for (let i = Math.round(0.006 * rate); i < n; i++) { d[i] = (rnd() + rnd() + rnd() - 1.5) * Math.exp(-i / (0.06 * rate)); e += d[i] * d[i]; } for (let i = 0; i < n; i++) d[i] /= Math.sqrt(e); }
   return b;
 }
 
