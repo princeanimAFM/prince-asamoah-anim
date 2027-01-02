@@ -8,7 +8,8 @@ Keep it that way when adding loops.
 - **Speed** from 40 to 180 beats per minute. Each loop is re-made at the new speed, so it stays clean.
 - **Add a sound** on top (shaker, claps, tambourine, bell, hand drums, bongos, cowbell, click), with a level for each.
 - **Add my own loop**: choose a recording (mp3, m4a, wav). The app finds the speed, the feel and where it repeats, cuts it so it goes round without a
-  trip, and plays the actual recording, slower or faster. Every guess can be corrected on the screen. Kept in this browser only (IndexedDB).
+  trip, and plays the actual recording, slower or faster. From a very long mp3 ("1 hour loop") it
+  only reads a piece near the start. Every guess can be corrected on the screen. Kept in this browser only (IndexedDB).
 - **Make a loop on the pads**: 16 recorded percussion sounds and four pads for your own. Taps are recorded in time with a click while the loop goes round;
   each sound can be turned down, switched off or deleted, and timing can be left as played, tidied a little or made exact. Saved with the other own loops, can
   be edited later, and is played again (not stretched) at other speeds. "Fix the delay" measures how late the device is.

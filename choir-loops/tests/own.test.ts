@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import { analyse, bpmOf, checkFile, cutLoop, fillBar, MAX_FILE_BYTES, nameFrom, tidy } from "../src/own";
 
 import { changeSpeed } from "../src/stretch";
+import { mp3Piece } from "../src/own";
 import { quietWav } from "../src/awake";
 
 const sr = 44100;
@@ -38,7 +39,8 @@ it("fills a whole bar from a very short loop", () => { const x = play(.07, 16, C
 describe("files", () => {
   it("turns away the wrong files in plain words", () => {
     const f = (name: string, size = 1000, type = "") => checkFile({ name, size, type }); expect(f("a.m4a")).toBeNull(); expect(f("REC.MP3", 5, "audio/mpeg")).toBeNull(); expect(f("voice", 5, "audio/mp4")).toBeNull();
-    expect(f("photo.jpg", 5, "image/jpeg")).toMatch(/sound file/); expect(f("a.mp3", 0)).toMatch(/empty/); expect(f("a.mp3", MAX_FILE_BYTES + 1)).toMatch(/too big/);
+    expect(f("photo.jpg", 5, "image/jpeg")).toMatch(/sound file/); expect(f("a.mp3", 0)).toMatch(/empty/); expect(f("a.wav", MAX_FILE_BYTES + 1)).toMatch(/too big/);
+    expect(f("1 Hour Praise Loop.mp3", 58e6)).toBeNull(); expect(f("document", 58e6, "audio/mpeg")).toBeNull(); expect(f("a.mp3", 600 * 1024 * 1024)).toMatch(/too big/);
   });
   it("reads a name and a speed from the file name", () => { expect(nameFrom("Woro_Praise 128bpm.wav")).toEqual({ name: "Woro Praise 128bpm", bpm: 128 }); expect(nameFrom("loop 999 bpm.mp3").bpm).toBeNull(); expect(nameFrom(".mp3").name).toBe("My loop"); });
 });
@@ -50,3 +52,11 @@ describe("changing the speed", () => {
   });
 });
 describe("staying awake", () => { it("the quiet file is a real WAV nobody can hear", () => { const b = quietWav(2, 8000), v = new DataView(b.buffer); expect(String.fromCharCode(...b.subarray(0, 4))).toBe("RIFF"); expect(v.getUint32(40, true)).toBe(b.length - 44); for (let i = 44; i < b.length; i += 2) expect(v.getInt16(i, true)).toBeLessThanOrEqual(1); }); });
+describe("a one-hour mp3", () => {
+  const frame = (pad: number) => { const f = new Uint8Array(417 + pad); f.set([0xff, 0xfb, 0x90 | pad << 1, 0]); return f; };
+  it("gives a piece that starts on a whole block", async () => {
+    const parts: Uint8Array<ArrayBuffer>[] = [new Uint8Array([0x49, 0x44, 0x33, 3, 0, 0, 0, 0, 1, 0]), new Uint8Array(128).fill(0xff)]; for (let i = 0; i < 9000; i++) parts.push(frame(i % 20 ? 1 : 0));
+    const p = (await mp3Piece(new Blob(parts), 9000 * 1152 / 44100))!; expect([...p.slice(0, 2)]).toEqual([0xff, 0xfb]); expect(p.length / 16000).toBeGreaterThan(78); expect(p.length / 16000).toBeLessThan(81);
+  });
+  it("says no to something that only has the name of an mp3", async () => { expect(await mp3Piece(new Blob([new Uint8Array(200000).fill(7)]), 3600)).toBeNull(); });
+});

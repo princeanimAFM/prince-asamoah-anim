@@ -1,6 +1,6 @@
 // "Add my own loop": choose a recording, check the cut the app suggests, name it, keep it on this device.
 import { el } from "./dom";
-import { analyse, bpmOf, checkFile, Cut, cutLoop, fillBar, Found, MAX_FILE_SECONDS, nameFrom, tidy } from "./own";
+import { analyse, bpmOf, checkFile, Cut, cutLoop, fillBar, Found, isMp3, MAX_FILE_BYTES, MAX_FILE_SECONDS, mp3Piece, nameFrom, tidy } from "./own";
 import { addOwn } from "./ownstore";
 import type { LoopPlayer } from "./player";
 import { renderOwn } from "./render";
@@ -15,10 +15,12 @@ function seconds(file: File): Promise<number> {
 export async function openFile(file: File): Promise<{ ch: Float32Array[]; found: Found; name: string }> {
   const bad = checkFile(file); if (bad) throw new Error(bad);
   const tooLong = `That recording is too long. Keep it under ${MAX_FILE_SECONDS / 60} minutes; 20 to 60 seconds of the loop is plenty.`;
-  if (await seconds(file) > MAX_FILE_SECONDS) throw new Error(tooLong);
-  let b: AudioBuffer; try { b = await new OfflineAudioContext(1, 1, SAMPLE_RATE).decodeAudioData(await file.arrayBuffer()); } catch { throw new Error("This phone or browser can't read that file as sound. Try an mp3, m4a or wav."); }
+  const long = await seconds(file); let piece: Uint8Array<ArrayBuffer> | null = null;
+  const over = long > MAX_FILE_SECONDS || file.size > MAX_FILE_BYTES, unsure = long === 0 && file.size > 12e6;   // length unknown, but big enough to be long
+  if ((over || unsure) && isMp3(file)) piece = await mp3Piece(file, long); if (over && !piece) throw new Error(tooLong);
+  let b: AudioBuffer; try { b = await new OfflineAudioContext(1, 1, SAMPLE_RATE).decodeAudioData(piece ? piece.buffer : await file.arrayBuffer()); } catch { throw new Error("This phone or browser can't read that file as sound. Try an mp3, m4a or wav."); }
   if (b.duration > MAX_FILE_SECONDS) throw new Error(tooLong); if (b.duration < 1) throw new Error("That recording is too short. It needs at least one second of sound.");
-  const ch = Array.from({ length: Math.min(2, b.numberOfChannels) }, (_, c) => b.getChannelData(c)); let peak = 0; for (const c of ch) for (const v of c) peak = Math.max(peak, Math.abs(v)); if (peak < 0.001) throw new Error("That recording is silent.");
+  const ch = Array.from({ length: Math.min(2, b.numberOfChannels) }, (_, c) => piece ? b.getChannelData(c).slice(SAMPLE_RATE / 5) : b.getChannelData(c)); let peak = 0; for (const c of ch) for (const v of c) peak = Math.max(peak, Math.abs(v)); if (peak < 0.001) throw new Error("That recording is silent.");
   const { name, bpm } = nameFrom(file.name); return { name, ...fillBar(ch, analyse(ch, SAMPLE_RATE, bpm), SAMPLE_RATE) };
 }
 
@@ -79,7 +81,7 @@ export function editCut(p: LoopPlayer, { ch, found, name }: { ch: Float32Array[]
     }
     const dlg = el("dialog", { class: "ask add", ariaLabel: "Add my own loop", oncancel: ev => { if (saving) ev.preventDefault(); }, onclose: () => { playing = false; p.endPreview(); removeEventListener("resize", draw); dlg.remove(); done(result); } }, [
       el("h2", { class: "now", textContent: "Check your loop" }),
-      el("p", { class: "muted", textContent: found.sure ? "I found where it repeats. The gold part is what will loop." : "I couldn't hear a clear repeat, so the whole recording will loop. Check the speed with the click." }),
+      el("p", { class: "muted", textContent: found.sure ? "I found where it repeats. The gold part is what will loop." : "I couldn't hear a clear repeat, so the gold part is a guess. Check the speed with the click." }),
       wave, info,
       el("div", { class: "row" }, [listen, el("label", { class: "row" }, [click, "Play a click with it"])]),
       el("label", { class: "ctl", style: "margin-top:1.2rem" }, ["Name", field]),

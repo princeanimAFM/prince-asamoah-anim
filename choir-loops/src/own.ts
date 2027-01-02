@@ -8,12 +8,38 @@ export interface Found extends Cut { phrase: number; sure: boolean }            
 export const MAX_FILE_BYTES = 30 * 1024 * 1024, MAX_FILE_SECONDS = 600, MAX_LOOP_SECONDS = 40;
 const EXT = ["mp3", "wav", "wave", "ogg", "oga", "m4a", "aac", "flac", "webm", "opus", "mp4", "aif", "aiff", "caf"];
 
+/** Files handed over by other apps don't always have an ending, so the type counts too. */
+export const isMp3 = (f: { name: string; type: string }): boolean => /\.mp3$/i.test(f.name) || f.type === "audio/mpeg" || f.type === "audio/mp3";
+/** "One hour loop" mp3s are fine: only a piece near the start is read (see mp3Piece). */
+export const MAX_MP3_BYTES = 500 * 1024 * 1024;
+const RATES1 = [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320], RATES2 = [0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160];
+/** Reads the 4-byte label at the start of each small block of an mp3. Null if there isn't one at `i`. */
+function mp3Frame(d: Uint8Array, i: number): { size: number; bytesPerSecond: number } | null {
+  if (i + 4 > d.length || d[i] !== 0xff || (d[i + 1] & 0xe6) !== 0xe2) return null;                                     // layer 3 only
+  const v = (d[i + 1] >> 3) & 3, r = d[i + 2] >> 4, h = (d[i + 2] >> 2) & 3; if (v === 1 || r === 0 || r === 15 || h === 3) return null;
+  const kbps = (v === 3 ? RATES1 : RATES2)[r], hz = [44100, 48000, 32000][h] / (v === 3 ? 1 : v === 2 ? 2 : 4);
+  return { size: Math.floor((v === 3 ? 144000 : 72000) * kbps / hz) + ((d[i + 2] >> 1) & 1), bytesPerSecond: kbps * 125 };
+}
+/** The first place from `i` where several blocks follow each other exactly, or -1. */
+function mp3Sync(d: Uint8Array, i = 0): number {
+  for (; i < d.length - 4; i++) { let at = i, n = 0; for (let f; n < 4 && (f = mp3Frame(d, at)); n++) at += f.size; if (n === 4) return i; }
+  return -1;
+}
+/** Cuts a piece out of a long mp3 without opening all of it: from `from` seconds, `length` seconds long. Null if it isn't a normal mp3. */
+export async function mp3Piece(file: Blob, duration: number, from = 20, length = 80): Promise<Uint8Array<ArrayBuffer> | null> {
+  const read = async (a: number, b: number) => new Uint8Array(await file.slice(a, b).arrayBuffer()), top = await read(0, 10);
+  const tag = top[0] === 0x49 && top[1] === 0x44 && top[2] === 0x33 ? 10 + ((top[6] & 127) << 21 | (top[7] & 127) << 14 | (top[8] & 127) << 7 | (top[9] & 127)) : 0;   // title and cover picture come first
+  const head = await read(tag, tag + 65536), at = mp3Sync(head); if (at < 0) return null;
+  const perSecond = duration > 0 ? (file.size - tag) / duration : mp3Frame(head, at)!.bytesPerSecond, start = Math.round(tag + from * perSecond), piece = await read(start, start + Math.round(length * perSecond)), ok = mp3Sync(piece);
+  return ok < 0 ? null : piece.slice(ok);
+}
+
 /** A first look before opening the file. What really decides is whether the browser can read it as sound. */
 export function checkFile(f: { name: string; size: number; type: string }): string | null {
   const ext = f.name.split(".").pop()?.toLowerCase() ?? "";
   if (!EXT.includes(ext) && !f.type.startsWith("audio/")) return "That isn't a sound file. Choose an mp3, m4a or wav.";
   if (f.size === 0) return "That file is empty.";
-  if (f.size > MAX_FILE_BYTES) return `That file is too big. The limit is ${MAX_FILE_BYTES / 1048576} MB.`;
+  if (f.size > (isMp3(f) ? MAX_MP3_BYTES : MAX_FILE_BYTES)) return `That file is too big. The limit is ${MAX_FILE_BYTES / 1048576} MB, or ${MAX_MP3_BYTES / 1048576} MB for an mp3.`;
   return null;
 }
 /** A friendly name from the file name, and the speed if the file name says it ("Praise 120bpm.wav"). */
